@@ -6,7 +6,7 @@
 
 ## 1. 下载与安装
 
-- Gitee Releases：<https://gitee.com/tang-changxu/moss-live/releases/tag/v1.0.0>，下载 `MOSS-Cockpit-Setup.exe`（约 24.5 MB）
+- Gitee Releases：<https://gitee.com/tang-changxu/moss-live/releases/tag/v1.0.1>，下载 `MOSS-Cockpit-Setup.exe`（约 24.5 MB）
 - 可选：`MOSS-Cockpit-Portable.zip`（便携版，解压后直接运行 `MossCockpit.exe`）
 
 安装步骤：
