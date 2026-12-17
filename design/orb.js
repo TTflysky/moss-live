@@ -5,14 +5,13 @@ export const ORB_STATES = ['idle', 'connecting', 'listening', 'thinking', 'speak
 
 const PALETTE = {
   // idle 也要能看出是品牌石灰，只是压暗、压饱和
-  idle:       { hue: 110, sat: 0.12, light: 0.62, glow: 0.09, arc: 0.26, speed: 0.20 },
-  connecting: { hue: 96,  sat: 0.10, light: 0.72, glow: 0.14, arc: 0.55, speed: 0.90 },
-  // 用户说话：同属石灰系，只往暖绿偏一点；早先用琥珀，在深底上会算成土金色
-  listening:  { hue: 118, sat: 0.19, light: 0.92, glow: 0.28, arc: 0.92, speed: 0.55 },
-  thinking:   { hue: 122, sat: 0.12, light: 0.80, glow: 0.16, arc: 0.45, speed: 1.40 },
-  speaking:   { hue: 122, sat: 0.19, light: 0.90, glow: 0.34, arc: 1.00, speed: 0.70 },
-  paused:     { hue: 100, sat: 0.09, light: 0.66, glow: 0.09, arc: 0.22, speed: 0.12 },
-  error:      { hue: 25,  sat: 0.19, light: 0.68, glow: 0.20, arc: 0.70, speed: 0.40 },
+  idle:       { hue: 118, sat: 0.10, light: 0.64, glow: 0.08, arc: 0.22, speed: 0.16 },
+  connecting: { hue: 88,  sat: 0.18, light: 0.82, glow: 0.16, arc: 0.55, speed: 0.65 },
+  listening:  { hue: 132, sat: 0.22, light: 0.86, glow: 0.28, arc: 0.92, speed: 0.42 },
+  thinking:   { hue: 88,  sat: 0.20, light: 0.86, glow: 0.22, arc: 0.56, speed: 0.65 },
+  speaking:   { hue: 84,  sat: 0.22, light: 0.91, glow: 0.30, arc: 0.95, speed: 0.42 },
+  paused:     { hue: 82,  sat: 0.14, light: 0.73, glow: 0.12, arc: 0.28, speed: 0.12 },
+  error:      { hue: 25,  sat: 0.24, light: 0.68, glow: 0.24, arc: 0.66, speed: 0.30 },
 };
 
 const mix = (a, b, t) => a + (b - a) * t;
@@ -58,16 +57,19 @@ export function createOrb(canvas, { onFrame } = {}) {
   let spin = 0;
   let t0 = performance.now();
   let raf = 0;
+  let frameTimer = 0;
   let running = false;
+  let visualMode = 'ring';
+  const waveform = Array(64).fill(0);
 
   // 每个参数独立插值，切状态时颜色平滑过渡
   const cur = { hue: PALETTE.idle.hue, sat: PALETTE.idle.sat, light: PALETTE.idle.light, glow: PALETTE.idle.glow, arc: PALETTE.idle.arc, speed: PALETTE.idle.speed };
 
   // 声纹环采样点数
-  const N = 240;
+  const N = 96;
 
-  const particles = Array.from({ length: 26 }, (_, i) => ({
-    a: (i / 26) * Math.PI * 2,
+  const particles = Array.from({ length: 12 }, (_, i) => ({
+    a: (i / 12) * Math.PI * 2,
     r: 1.06 + Math.random() * 0.2,
     s: 0.12 + Math.random() * 0.5,
     size: 0.9 + Math.random() * 2.1,
@@ -189,9 +191,24 @@ export function createOrb(canvas, { onFrame } = {}) {
       ctx.fill();
     }
 
+    if (visualMode === 'wave') {
+      ctx.beginPath();
+      for (let i = 0; i < waveform.length; i++) {
+        const x = cx - radius * 0.62 + i / (waveform.length - 1) * radius * 1.24;
+        const envelope = Math.sin(Math.PI * i / (waveform.length - 1));
+        const idleWave = Math.sin(i * 0.52 + spin * 2.2) * 0.025;
+        const y = cy + (waveform[i] * 1.2 + idleWave) * radius * envelope;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = col(0.96);
+      ctx.lineWidth = Math.max(2, radius * 0.018);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+
     onFrame?.({ smooth, radius });
 
-    if (running) raf = requestAnimationFrame(draw);
+    if (running) frameTimer = setTimeout(() => { raf = requestAnimationFrame(draw); }, 1000 / 30);
   }
 
   const ro = new ResizeObserver(resize);
@@ -202,11 +219,13 @@ export function createOrb(canvas, { onFrame } = {}) {
     start() {
       if (running) return;
       running = true;
+      waveform.fill(0);
       t0 = performance.now();
       raf = requestAnimationFrame(draw);
     },
     stop() {
       running = false;
+      clearTimeout(frameTimer);
       cancelAnimationFrame(raf);
     },
     setState(next) {
@@ -215,7 +234,12 @@ export function createOrb(canvas, { onFrame } = {}) {
       canvas.dataset.orbState = next;
     },
     get state() { return state; },
-    setLevel(v) { level = Math.max(0, Math.min(1, v || 0)); },
+    setLevel(v) {
+      level = Math.max(0, Math.min(1, v || 0));
+      waveform.push((Math.random() * 2 - 1) * (0.08 + level * 0.9));
+      waveform.shift();
+    },
+    setVisualMode(next) { visualMode = next === 'wave' ? 'wave' : 'ring'; },
     dispose() { this.stop(); ro.disconnect(); },
   };
 }

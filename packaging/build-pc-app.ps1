@@ -26,9 +26,10 @@ Copy-Item -LiteralPath $node -Destination (Join-Path $stage 'runtime\node.exe') 
 
 # 4) app files
 $dd = Join-Path $stage 'app\desktop'
-$desktopItems = @('moss-pc-agent.mjs','dsh-sdk-bridge.mjs','mcp-bridge.mjs','read-dsh-current-model.mjs','ui-daemon.ps1','ui-tools.ps1','cockpit.html','cockpit.css','cockpit.js','config.example.json','setup-dsh-sdk-profile.ps1','open-console.mjs')
+& (Join-Path $root 'desktop\build-worker.ps1') -OutputPath (Join-Path $dd 'DesktopWorker.exe')
+$desktopItems = @('tasks.mjs','native.mjs','moss-pc-agent.mjs','dsh-sdk-bridge.mjs','mcp-bridge.mjs','read-dsh-current-model.mjs','ui-daemon.ps1','ui-tools.ps1','cockpit.html','cockpit.css','cockpit.js','config.example.json','setup-dsh-sdk-profile.ps1','open-console.mjs')
 foreach ($item in $desktopItems) { Copy-Item -LiteralPath (Join-Path $root "desktop\$item") -Destination (Join-Path $dd $item) -Force }
-Copy-Item -LiteralPath (Join-Path $root 'desktop\skydive-pc') -Destination (Join-Path $dd 'skydive-pc') -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $root 'desktop\skydive-pc') -Destination (Join-Path $dd 'skydive-pc') -Recurse -Force -Exclude 'test'
 Copy-Item -LiteralPath (Join-Path $root 'docs') -Destination (Join-Path $stage 'app\docs') -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination (Join-Path $stage 'app\README.md') -Force
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination $stage -Force

@@ -1,5 +1,6 @@
 // 界面层：只做 DOM、状态文案、时间线和设置持久化；协议细节全在 session.js。
 
+import { createVoiceRouter } from './desktop-voice.js';
 import { createOrb } from '/design/orb.js';
 import { Session } from './session.js';
 import { NativeSession, installNativeBridge, hasNativeBridge, getVoiceprintStatus } from './native-session.js';
@@ -19,6 +20,7 @@ const el = {
   audioTag: $('audio-tag'),
   metrics: $('metrics'),
   start: $('btn-start'),
+  retry: $('btn-connection-retry'),
   mute: $('btn-mute'),
   fresh: $('btn-new'),
   hangup: $('btn-hangup'),
@@ -154,6 +156,8 @@ let config = loadConfig();
 let server = { hasKey: false, model: 'moss-live-1.1', mock: false, native: false, known: false };
 let session = null;
 let mode = 'idle';       // idle | connecting | live | paused | error
+let startInFlight = false;
+let retryNotBefore = 0;
 let muted = false;
 let micLevel = 0;
 let agentBusy = false;
@@ -193,6 +197,7 @@ let pendingLocations = new Map();
 let pendingUris = new Map();
 let pcTools = [];
 const pcToolMap = new Map();
+const desktopCalls = new Map();
 let pcStatusText = '';
 let pcLoading = null;
 let pcScreenInfo = null;
@@ -415,6 +420,32 @@ const byRun = new Map();
 
 const orb = createOrb(el.orb);
 orb.start();
+const orbVisualToggle = $('orb-visual-toggle');
+let orbVisualMode = 'ring';
+try { orbVisualMode = localStorage.getItem('moss-live.orb-visual') === 'wave' ? 'wave' : 'ring'; } catch {}
+function setOrbVisualMode(mode) {
+  orbVisualMode = mode === 'wave' ? 'wave' : 'ring';
+  orb.setVisualMode(orbVisualMode);
+  el.orb.parentElement.dataset.visual = orbVisualMode;
+  orbVisualToggle?.setAttribute('aria-pressed', String(orbVisualMode === 'wave'));
+  orbVisualToggle?.setAttribute('aria-label', orbVisualMode === 'wave' ? '切换到声环显示' : '切换到声纹显示');
+  const label = $('orb-visual-label');
+  if (label) label.textContent = orbVisualMode === 'wave' ? '声环' : '声纹';
+  try { localStorage.setItem('moss-live.orb-visual', orbVisualMode); } catch {}
+}
+setOrbVisualMode(orbVisualMode);
+orbVisualToggle?.addEventListener('click', () => setOrbVisualMode(orbVisualMode === 'ring' ? 'wave' : 'ring'));
+
+document.addEventListener('pointerdown', (event) => {
+  const target = event.target.closest('button, [role="button"]');
+  if (!target || target.disabled) return;
+  const rect = target.getBoundingClientRect();
+  target.style.setProperty('--tap-x', `${event.clientX - rect.left}px`);
+  target.style.setProperty('--tap-y', `${event.clientY - rect.top}px`);
+  target.classList.remove('tap-active');
+  requestAnimationFrame(() => target.classList.add('tap-active'));
+  setTimeout(() => target.classList.remove('tap-active'), 420);
+}, { passive: true });
 
 /* ── 配置 ─────────────────────────────────────────── */
 
@@ -460,6 +491,9 @@ function fillForm() {
   if (el.pcEnabled) el.pcEnabled.checked = !!config.pcMcpEnabled;
   if (el.pcVideo) el.pcVideo.checked = config.pcVideoEnabled !== false;
   if (el.deviceMode) el.deviceMode.value = ['phone', 'pc'].includes(config.deviceMode) ? config.deviceMode : 'auto';
+  $('cfg-local-voice').checked = !!config.localVoice;
+  $('cfg-incremental').checked = !!config.incremental;
+  $('cfg-takeover').checked = !!config.takeover;
   if (el.pcUrl) el.pcUrl.value = config.pcMcpUrl || '';
   if (el.pcToken) el.pcToken.value = config.pcMcpToken || '';
   if (hasNativeBridge()) {
@@ -538,6 +572,9 @@ function readForm() {
     extraToolsJson: el.toolsExtra?.value.trim() || '',
     memoryEnabled: el.memoryEnabled ? el.memoryEnabled.checked : true,
     pcMcpEnabled: el.pcEnabled ? el.pcEnabled.checked : false,
+    localVoice: $('cfg-local-voice').checked,
+    incremental: $('cfg-incremental').checked,
+    takeover: $('cfg-takeover').checked,
     pcMcpUrl: el.pcUrl?.value.trim() || '',
     pcMcpToken: el.pcToken?.value.trim() || '',
     pcVideoEnabled: el.pcVideo ? el.pcVideo.checked : true,
@@ -995,6 +1032,7 @@ function desiredDeviceForStart() {
 function applyActiveDevice(device, opts = {}) {
   const next = device === 'pc' ? 'pc' : 'phone';
   if (next === activeDevice && !opts.force) return;
+  if (next === 'phone' && activeDevice === 'pc') voice.stop();
   activeDevice = next;
   config.tools = activeTools();
   syncPcNativeConfig();
@@ -1039,10 +1077,65 @@ function detectDeviceIntent(text) {
   return pcAt > phoneAt ? 'pc' : 'phone';
 }
 
+let clockSync;
+async function pcRequest(path, body) {
+  const base = pcMonitorBaseUrl();
+  if (!base) throw Error('PC_NOT_CONFIGURED');
+  const headers = { 'Content-Type': 'application/json' };
+  if (config.pcMcpToken) headers.Authorization = 'Bearer ' + config.pcMcpToken;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const res = await fetch(base + path, { cache: 'no-store', headers, signal: ctrl.signal,
+      method: body ? 'POST' : 'GET', body: body && JSON.stringify(body) });
+    const result = await res.json();
+    if (!result.ok) throw Error(result.error || 'PC_REQUEST_FAILED');
+    return result;
+  } finally { clearTimeout(timer); }
+}
+
+async function prepareVoice(base) {
+  const samples = [];
+  for (let i = 0; i < 3; i++) {
+    const start = Date.now();
+    const { now } = await pcRequest('/clock');
+    const end = Date.now();
+    samples.push({ offset: now - (start + end) / 2, error: (end - start) / 2 });
+  }
+  if (base !== pcMonitorBaseUrl()) return;
+  clockSync = samples.sort((a, b) => a.error - b.error)[0];
+  if (config.localVoice) {
+    const [index, library] = await Promise.allSettled([pcRequest('/apps?all=1'), pcRequest('/workflows?names=1')]);
+    if (base !== pcMonitorBaseUrl()) return;
+    if (index.status === 'fulfilled') voice.setApps(index.value.apps.map(app => app.name));
+    if (library.status === 'fulfilled') voice.setWorkflows(library.value.names || []);
+  }
+}
+
+async function changeFlow(action, taskId) {
+  try {
+    if (!taskId) taskId = (await pcRequest('/tasks')).task?.taskId;
+    return JSON.stringify(await pcRequest('/tasks', { action, taskId }));
+  } catch (err) { return JSON.stringify({ ok: false, error: err.message }); }
+}
+
+const voice = createVoiceRouter({
+  enabled: () => config.localVoice && activeDevice === 'pc' && config.pcMcpEnabled && mode === 'live' && !document.hidden,
+  incremental: () => config.incremental,
+  dispatch: callPcTool,
+  control: changeFlow,
+  timing: (taskId, field, at) => {
+    if (clockSync) pcRequest('/telemetry', { taskId, [field]: at + clockSync.offset }).catch(() => {});
+  },
+  cancel: taskId => pcRequest('/tasks', { action: 'stop', taskId, revised: true }).catch(() => {}),
+  notify: text => toast(text),
+});
+
 function maybeStopFromUserText(text) {
   const t = String(text || '');
   if (!t) return;
-  if (!/(停止|停下|停手|别动|别点了|别操作|不要操作|不要点了|取消操作|取消任务|取消电脑|暂停|够了|\bstop\b|\bcancel\b|\bhalt\b)/i.test(t)) return;
+  const pause = /^暂停(?:电脑)?(?:任务|操作)?[。！!]*$/.test(t.trim());
+  if (!(pause && !config.localVoice) && !/(停止|停下|停手|别动|别点了|别操作|不要操作|不要点了|取消操作|取消任务|取消电脑|我来操作|我来接管|够了|\bstop\b|\bcancel\b|\bhalt\b)/i.test(t)) return;
   const now = Date.now();
   if (now - lastStopSignalAt < 1200) return;
   lastStopSignalAt = now;
@@ -1054,6 +1147,7 @@ function maybeStopFromUserText(text) {
 let lastStopSignalAt = 0;
 
 function stopDshAgentRemote() {
+  voice.stop();
   return new Promise((resolve) => {
     const base = pcMonitorBaseUrl();
     if (!base) {
@@ -1064,9 +1158,13 @@ function stopDshAgentRemote() {
     if (config.pcMcpToken) headers.Authorization = 'Bearer ' + config.pcMcpToken;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
+    const stopSent = clockSync && Date.now() + clockSync.offset;
     fetch(base + '/agent/stop', { method: 'POST', headers, body: '{}', signal: ctrl.signal })
       .then((res) => res.json().then((j) => ({ status: res.status, j })))
-      .then(({ status, j }) => resolve(status === 200 ? j : { ok: false, error: (j && j.error) || ('HTTP_' + status) }))
+      .then(({ status, j }) => {
+        if (j?.taskId && stopSent) pcRequest('/telemetry', { taskId: j.taskId, stopSent }).catch(() => {});
+        resolve(status === 200 ? j : { ok: false, error: (j && j.error) || ('HTTP_' + status) });
+      })
       .catch((err) => resolve({ ok: false, error: String((err && err.message) || err) }))
       .finally(() => clearTimeout(timer));
   });
@@ -1210,6 +1308,9 @@ async function mcpRpc(method, params, timeoutMs = 15000) {
 }
 
 function renderPcUI() {
+  const connected = !!config.pcMcpEnabled && !!pcToolMap.size;
+  if (el.monitorBtn) el.monitorBtn.hidden = !connected;
+  if (el.stopAgentBtn) el.stopAgentBtn.hidden = !connected;
   if (el.pcStatus) {
     el.pcStatus.textContent = !config.pcMcpEnabled
       ? '未启用'
@@ -1240,7 +1341,7 @@ function buildPcHint() {
   if (activeDevice === 'phone') {
     return '【当前操作对象：用户的手机】你只能操作这台手机。可用手机工具：phone_open_app（按中文应用名打开 App）、phone_list_apps（搜索已安装 App）、phone_ui_snapshot（读取当前界面文字和控件坐标）、phone_tap（按坐标点）、phone_click_text（按文字点）、phone_type_text（输入文字）、phone_scroll（滚动）、phone_back / phone_home、get_location、open_uri / open_url。用户要连续多步操作手机（打开 App 里某条笔记并确认、点进去再滚动/输入/返回等）时，优先一次调用 phone_flow，把完整 plan 写好，例如 "open 备忘录\nclick 我是大老板\nexpect 我是大老板\nsnapshot\ndone"；原生会一口气执行、自动等待控件并失败即停，返回每步回执和最终 ui，不要每步都停下来等我催。单步或未知界面用 phone_open_and_click / phone_ui_snapshot → phone_click_text / phone_tap → phone_scroll / phone_type_text。若工具返回 ACCESSIBILITY_DISABLED，告诉用户到设置页「权限中心」或系统无障碍里开启 moss-live 的无障碍服务，不要直接放弃。当前默认目标设备是手机，但用户可随时要求操作电脑：系统通常会根据用户语音里的“电脑”自动切换；先看当前工具集，若已经有 pc_* 工具就直接用它们执行，若没有电脑工具再调用 switch_device({device:"pc"}) 并立即继续完成，不要回答只能操作手机或只说“已切换”。';
   }
-  return '【当前操作对象：用户的电脑】你只能通过电脑工具 ask_dsh_agent({objective:"..."}) 把任务交给独立的 DSH 电脑操作 Agent（它装有 dsh-skydive/电脑工具，会自行观察界面、规划、执行并验证）。用户提出任何电脑上的操作时，把目标完整写进 objective：要操作的应用/窗口、要输入或查看的内容、完成标准；等待它返回最终结果，再用简短口语向用户汇报。不要自己拆成鼠标键盘步骤，不要声称你直接控制电脑，也不要调用不存在的 pc_* 工具。若 ask_dsh_agent 返回错误，如实告诉用户，不要编造已打开/已完成。系统会根据用户语音自动在手机工具和电脑工具之间切换；如果当前工具集里有 ask_dsh_agent 就直接调用，没有才调用 switch_device({device:"pc"})。';
+  return '【当前操作对象：用户的电脑】明确滚动、缩放、切换标签用 desktop_quick，查询应用用 desktop_apps。打开后输入前用 ready 窗口标题 等待窗口。简单明确的单步启动指令（打开应用、文件或网址）调用 desktop_open({target:"..."})，本机直接执行。执行工作流时传 desktop_flow({workflow:"完整名称"})。长任务可设 background:true，受理后查询 desktop_flow({action:"status"})。用户插话修改时用 taskId 暂停任务，等到 paused 后以 revision 替换剩余 plan 或完整 objective 并继续。指示位置可用 mark X Y，仅标注不点击。目标和步骤均明确的固定多步任务调用 desktop_flow({plan:"逐行写操作"})，一次执行并返回逐步回执。需要看屏幕判断、探索未知界面、跨应用规划或代码分析时才调用 ask_dsh_agent({objective:"..."})，交由当前 DSH Harness 观察、规划、执行并验证。不要调用不存在的工具或声称未验证的操作已完成。直连桌面工具与 Harness 解耦，DSH 不可用时仍可执行 desktop_open 和 desktop_flow。用户随时可以要求操作手机，先查看当前工具集，有 phone_* 工具就直接调用，没有再 switch_device({device:"phone"}) 并继续完成。';
   const hasVideo = !!(config.pcMcpEnabled && config.pcVideoEnabled !== false && config.pcMcpUrl);
   if (hasVideo) {
     const w = pcVideoDims.w || Math.max(320, Math.min(1920, Number(config.videoMaxLongSide) || 960));
@@ -1307,6 +1408,10 @@ async function loadPcTools() {
         pcToolMap.set(t.name, { remote: t.name });
       }
       pcTools = nextTools;
+      clockSync = null;
+      voice.setApps([]);
+      voice.setWorkflows([]);
+      prepareVoice(pcMonitorBaseUrl()).catch(() => {});
       pcScreenInfo = null;
       try {
         const base = normalizePcUrl(config.pcMcpUrl).replace(/\/mcp$/, '');
@@ -1323,7 +1428,7 @@ async function loadPcTools() {
       computePcVideoDims();
       const hasAgentBridge = nextTools.some((t) => t.name === 'ask_dsh_agent');
       pcStatusText = hasAgentBridge
-        ? '已连接：DSH Agent 桥（电脑任务交给独立 DSH Agent）'
+        ? '已连接：本机桌面直连 + 可选 DSH Harness'
         : `已连接：${nextTools.length} 个工具`
           + (config.pcVideoEnabled !== false && pcVideoDims.w ? ` · 桌面视频 ${pcVideoDims.w}×${pcVideoDims.h}` : '');
       return nextTools;
@@ -1344,12 +1449,42 @@ async function loadPcTools() {
   return pcLoading;
 }
 
-async function callPcTool(name, args) {
+async function callPcTool(name, args, turn, call) {
   const meta = pcToolMap.get(name);
   if (!meta) return JSON.stringify({ error: '电脑工具未加载', name });
   try {
-    const mcpTimeout = name === 'ask_dsh_agent' ? 450000 : 30000;
-    const result = await mcpRpc('tools/call', { name: meta.remote, arguments: args || {} }, mcpTimeout);
+    const mcpTimeout = name === 'ask_dsh_agent' ? 450000 : name === 'desktop_flow' ? 180000 : 30000;
+    const taskId = turn?.id || 'moss-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    const callArgs = { ...(args || {}) };
+    const control = name === 'desktop_flow' && args?.action && args.action !== 'start';
+    const tracked = !control && ['desktop_quick','desktop_open','desktop_flow','ask_dsh_agent'].includes(name);
+    if (tracked) {
+      if (turn && !turn.id) turn.firstToolId ??= taskId;
+      callArgs.taskId = taskId;
+      if (call?.call_id) {
+        desktopCalls.set(String(call.call_id), taskId);
+        if (desktopCalls.size > 128) desktopCalls.delete(desktopCalls.keys().next().value);
+      }
+      callArgs.takeover = !!config.takeover;
+    }
+    const timing = {};
+    if (clockSync && turn) {
+      timing.dispatch = Date.now() + clockSync.offset;
+      timing.syncErrorMs = clockSync.error;
+      for (const field of ['speechEnd','subtitle','intentAt','modelToolAt','replyAudioAt']) {
+        if (turn[field]) timing[field] = turn[field] + clockSync.offset;
+      }
+    }
+    const startedAt = performance.now();
+    const result = await mcpRpc('tools/call', { name: meta.remote, arguments: callArgs, _meta: { timing } }, mcpTimeout);
+    const clientElapsedMs = Math.round(performance.now() - startedAt);
+    if (tracked && clockSync) {
+      const receipt = { taskId, clientElapsedMs, clientReceived: Date.now() + clockSync.offset };
+      for (const field of ['speechEnd','subtitle','modelToolAt','replyAudioAt']) {
+        if (turn?.[field]) receipt[field] = turn[field] + clockSync.offset;
+      }
+      pcRequest('/telemetry', receipt).catch(() => {});
+    }
     let text = '';
     if (result && Array.isArray(result.content)) {
       const texts = result.content
@@ -1362,6 +1497,16 @@ async function callPcTool(name, args) {
       text = result;
     } else {
       text = JSON.stringify(result || {});
+    }
+    if (tracked) {
+      try {
+        const metric = JSON.parse(text);
+        if (metric && typeof metric === 'object' && !Array.isArray(metric)) {
+          metric.taskId = metric.taskId || taskId;
+          metric.clientElapsedMs = clientElapsedMs;
+          text = JSON.stringify(metric);
+        }
+      } catch {}
     }
     if (name === 'pc_screenshot') {
       try {
@@ -1409,7 +1554,7 @@ function formatToolResult(v) {
   try { return JSON.stringify(v); } catch { return String(v); }
 }
 
-async function executeClientTool(name, args) {
+async function executeClientTool(name, args, call) {
   const arg = args && typeof args === 'object' ? args : {};
   if (name === 'get_current_time') {
     const now = new Date();
@@ -1594,7 +1739,8 @@ async function executeClientTool(name, args) {
     return JSON.stringify(res);
   }
   if (config.pcMcpEnabled && pcToolMap.has(name)) {
-    return await callPcTool(name, arg);
+    if (activeDevice !== 'pc' || mode !== 'live') return JSON.stringify({ ok: false, error: 'PC_INACTIVE' });
+    return await voice.modelCall(name, arg, call);
   }
   return JSON.stringify({
     error: `工具 ${name} 尚未在客户端实现执行器`,
@@ -1619,7 +1765,7 @@ function handleFunctionCall(call) {
   toast(`工具调用：${name || '未知工具'}`);
   const run = parseError
     ? Promise.resolve(JSON.stringify({ error: '工具参数 JSON 解析失败：' + parseError }))
-    : Promise.resolve(executeClientTool(name, args));
+    : Promise.resolve(executeClientTool(name, args, call));
   run.then((result) => {
     if (canceledToolCalls.has(callId)) return;
     let shot = null;
@@ -1702,13 +1848,15 @@ function handleServerEvent(action, data) {
   if (action === 'response.done') {
     const output = Array.isArray(d.response?.output) ? d.response.output : [];
     for (const item of output) {
-      if (item && item.type === 'function_call') handleFunctionCall(item);
+      if (item && item.type === 'function_call') handleFunctionCall({ run_id: d.run_id, turn_id: d.turn_id, ...item });
     }
     return;
   }
   if (action === 'response.function_call.cancel_requested') {
     if (d.call_id) {
       canceledToolCalls.add(String(d.call_id));
+      const taskId = desktopCalls.get(String(d.call_id));
+      if (taskId) pcRequest('/tasks', { action: 'stop', taskId }).catch(() => {});
       pendingToolOutputs.delete(String(d.call_id));
     }
     toast(d.reason ? `已请求取消工具调用：${d.reason}` : '已请求取消工具调用');
@@ -1943,8 +2091,10 @@ const MODE_TEXT = {
 };
 
 function setMode(next) {
+  if (mode === 'live' && next !== 'live') voice.stop();
   mode = next;
   el.stage.dataset.mode = next;
+  el.stage.dataset.turn = next === 'live' ? (agentBusy ? 'speaking' : 'listening') : '';
   const t = MODE_TEXT[next] || MODE_TEXT.idle;
   el.chip.dataset.state = next;
   el.chipText.textContent = t.chip;
@@ -1954,6 +2104,7 @@ function setMode(next) {
 
   const live = next === 'live' || next === 'paused';
   el.start.hidden = live;
+  if (el.retry) el.retry.hidden = next !== 'error';
   el.mute.hidden = !live;
   if (el.videoBtn) el.videoBtn.hidden = !live;
   el.fresh.hidden = !live;
@@ -1967,6 +2118,7 @@ function setMode(next) {
 }
 
 function renderOrbTitle(t = MODE_TEXT[mode]) {
+  el.stage.dataset.turn = mode === 'live' ? (agentBusy ? 'speaking' : 'listening') : '';
   if (mode === 'live') {
     if (agentBusy) {
       el.orbTitle.textContent = '正在回答';
@@ -2135,9 +2287,27 @@ function toast(message, tone = 'info') {
   }, tone === 'error' ? 6000 : 3600);
 }
 
+function syncSessionTools(target) {
+  if (!target || session !== target) return;
+  config.tools = activeTools();
+  config.memoryContext = buildMemoryContext();
+  target.config = config;
+  const signature = JSON.stringify(config.tools);
+  if (mode === 'live' && target._appliedToolsSignature !== signature) {
+    target._appliedToolsSignature = signature;
+    target.applySession();
+  }
+}
+
 /* ── 会话 ─────────────────────────────────────────── */
 
 async function start() {
+  if (startInFlight || mode === 'connecting' || mode === 'live' || mode === 'paused') return;
+  if (Date.now() < retryNotBefore) {
+    const seconds = Math.ceil((retryNotBefore - Date.now()) / 1000);
+    toast(`上游刚返回限流，请 ${seconds} 秒后再试。`, 'error');
+    return;
+  }
   // 服务端配了密钥（server/config.json 或环境变量）时，浏览器这边不需要任何输入
   if (!config.apiKey && !server.hasKey) {
     openSheet();
@@ -2145,6 +2315,8 @@ async function start() {
     toast('先填一个 MOSS API Key，或者写进 server/config.json。', 'error');
     return;
   }
+  startInFlight = true;
+  setMode('connecting');
   clearTimeline();
   usage = null;
   startedAt = 0;
@@ -2161,25 +2333,32 @@ async function start() {
   delegationTasks.clear();
   renderDelegationUI();
   loadMemoriesFromStore();
+  voice.reset();
+  desktopCalls.clear();
   activeDevice = desiredDeviceForStart();
-  if (config.pcMcpEnabled) {
-    try { await loadPcTools(); } catch {}
-  }
   syncPcNativeConfig();
   config.tools = activeTools();
   config.memoryContext = buildMemoryContext();
   videoState = { source: 'off', active: false, negotiated: false, codec: '', fps: 0, bitrateKbps: 0, maxLongSide: 0, cameraFacing: config.videoCameraFacing === 'front' ? 'front' : 'back', focus: config.videoFocus || 'auto', message: '' };
   el.mute.setAttribute('aria-pressed', 'false');
-  setMode('connecting');
-
   session = createSession();
+  const startingSession = session;
+  startingSession._appliedToolsSignature = JSON.stringify(config.tools);
+  if (config.pcMcpEnabled) {
+    loadPcTools().then(() => syncSessionTools(startingSession)).catch(() => {});
+  }
 
   try {
-    await session.connect();
+    await startingSession.connect();
   } catch (err) {
+    startInFlight = false;
+    startingSession.dispose?.();
+    if (session === startingSession) session = null;
     setMode('error');
     el.orbHint.textContent = err.message;
     toast(err.message, 'error');
+  } finally {
+    startInFlight = false;
   }
 }
 
@@ -2189,11 +2368,14 @@ function createHandlers() {
       state: (next, detail) => {
         if (next === 'live') {
           if (!startedAt) startedAt = performance.now();
+          startInFlight = false;
           setMode('live');
+          syncSessionTools(session);
           renderOrbTitle();
         } else if (next === 'paused') {
           setMode('paused');
         } else if (next === 'idle') {
+          if (mode === 'connecting') return;
           const wasActive = mode === 'live' || mode === 'paused' || mode === 'connecting';
           if (mode !== 'error') setMode('idle');
           startedAt = 0;
@@ -2206,6 +2388,11 @@ function createHandlers() {
           }
           setTimeout(() => { extractMemoriesFromHistory({ quiet: true }); }, 700);
         } else {
+          if (next === 'error') {
+            startInFlight = false;
+            session?.dispose?.();
+            session = null;
+          }
           if (next === 'error' && vpState.enrolling) {
             vpState.enrolling = false;
             clearTimeout(vpEnrollWatchdog);
@@ -2225,7 +2412,8 @@ function createHandlers() {
           el.meta.textContent = `会话 ${session?.sessionId?.slice(0, 8) || '—'} · ${data.reply_language}`;
         }
       },
-      speech: (phase) => {
+      speech: (phase, at) => {
+        voice.speech(phase, at);
         speech = phase;
         if (!agentBusy) renderOrbTitle();
       },
@@ -2240,13 +2428,16 @@ function createHandlers() {
         }
         if (evt.side === 'user') {
           upsertUser(evt);
+          if (evt.at && Date.now() - evt.at > 2000) return;
           maybeAutoSwitchFromUserText(evt.text || '');
           maybeStopFromUserText(evt.text || '');
+          voice.transcript(evt);
         }
         else upsertAgent(evt);
       },
       run: (evt) => {
         if (evt.kind === 'created' || evt.kind === 'started') {
+          voice.response(evt);
           agentBusy = true;
           // 真实上游先给音频、后给字幕，这时气泡还没内容：
           // 只在有字时创建气泡，避免屏幕上一串空气泡。
@@ -2335,6 +2526,10 @@ function createHandlers() {
       },
       warning: ({ code, message }) => {
         console.warn('[moss-live]', code, message);
+        if (code === 'start' && /429|请求频率受限|请求过于频繁/.test(message || '')) {
+          const seconds = Number(/(\d+)\s*秒/.exec(message || '')?.[1]) || 5;
+          retryNotBefore = Date.now() + Math.max(5, Math.min(60, seconds)) * 1000;
+        }
         toast(message, 'error');
         if (vpState.enrolling && code !== 'voiceprint') {
           vpState.enrolling = false;
@@ -2386,6 +2581,7 @@ function renderSummary(u) {
 }
 
 async function stop() {
+  voice.reset();
   if (!session) return;
   setMode('idle');
   await session.close();
@@ -2399,6 +2595,7 @@ async function stop() {
 /* ── 交互 ─────────────────────────────────────────── */
 
 el.start.addEventListener('click', start);
+el.retry?.addEventListener('click', start);
 el.hangup.addEventListener('click', stop);
 el.fresh.addEventListener('click', async () => {
   await stop();
@@ -2420,16 +2617,84 @@ el.mute.addEventListener('click', () => {
 
 function openSheet() {
   fillForm();
+  refreshUpdateVersion();
+  orb.stop();
   el.sheet.dataset.open = 'true';
   el.scrim.dataset.open = 'true';
   el.settings.setAttribute('aria-expanded', 'true');
   el.key.type = 'password';
 }
 
+let updateApkUrl = '';
+const updateField = $('app-update-field');
+const updateButton = $('app-update-check');
+const updateCancel = $('app-update-cancel');
+const updateStatus = $('app-update-status');
+const updateProgress = $('app-update-progress');
+
+function refreshUpdateVersion() {
+  if (!updateField) return;
+  const native = hasNativeBridge() && typeof window.MLS?.checkAppUpdate === 'function';
+  updateField.hidden = !native;
+  if (native) $('app-version').textContent = '当前 ' + (window.MLS.appVersion() || '未知版本');
+}
+
+window.__mlsOnAppUpdate = (event) => {
+  if (!updateStatus) return;
+  const actions = {
+    checking: '正在检查官方发行页…',
+    unavailable: '没有可用的新版',
+    available: `发现新版 ${event.version}，可下载安装`,
+    downloading: `正在下载 ${event.percent}% · ${event.receivedMB} / ${event.totalMB} MB`,
+    downloaded: '下载完成，正在打开 Android 安装确认…',
+    awaitingPermission: '请允许 moss-live 安装未知应用，返回后会继续安装。',
+    installing: '正在准备系统安装器…',
+    installed: '安装完成，请重新打开应用。',
+    error: `更新失败：${event.message || '请检查网络后重试。'}`,
+    cancelled: '已取消下载。',
+  };
+  updateStatus.textContent = actions[event.action] || '更新状态已变化';
+  if (event.currentVersion) $('app-version').textContent = '当前 ' + event.currentVersion;
+  if (event.action === 'available') {
+    updateApkUrl = event.url || '';
+    updateButton.textContent = '下载安装 ' + event.version;
+    updateButton.disabled = !updateApkUrl;
+  }
+  if (event.action === 'unavailable' || event.action === 'error' || event.action === 'cancelled') {
+    updateApkUrl = '';
+    updateButton.textContent = event.action === 'unavailable' ? '重新检查' : '检查更新';
+    updateButton.disabled = false;
+    updateCancel.hidden = true;
+    updateProgress.hidden = true;
+  }
+  if (event.action === 'downloading') {
+    updateProgress.hidden = false;
+    if (event.totalMB === '未知') updateProgress.removeAttribute('value');
+    else updateProgress.value = Number(event.percent) || 0;
+    updateCancel.hidden = false;
+    updateButton.disabled = true;
+  }
+  if (event.action === 'checking' || event.action === 'installing' || event.action === 'downloaded' || event.action === 'awaitingPermission') {
+    updateButton.disabled = true;
+  }
+  if (event.action === 'downloaded' || event.action === 'awaitingPermission' || event.action === 'installed') {
+    updateProgress.value = 100;
+    updateCancel.hidden = true;
+  }
+  if (event.action === 'error') toast(event.message || '更新失败，请稍后重试。', 'error');
+};
+
+updateButton?.addEventListener('click', () => {
+  if (updateApkUrl) window.MLS?.downloadAppUpdate?.(updateApkUrl);
+  else window.MLS?.checkAppUpdate?.();
+});
+updateCancel?.addEventListener('click', () => window.MLS?.cancelAppUpdate?.());
+
 function closeSheet() {
   el.sheet.dataset.open = 'false';
   el.scrim.dataset.open = 'false';
   el.settings.setAttribute('aria-expanded', 'false');
+  if (!document.hidden) orb.start();
 }
 
 el.settings.addEventListener('click', () => (el.sheet.dataset.open === 'true' ? closeSheet() : openSheet()));
@@ -3133,6 +3398,7 @@ function openPcMonitor() {
     return;
   }
   monitorOpen = true;
+  refreshMonitorTask();
   monitorRequestId++;
   if (el.monitorModal) el.monitorModal.hidden = false;
   if (el.monitorHint) el.monitorHint.textContent = '正在连接电脑画面…';
@@ -3142,6 +3408,7 @@ function openPcMonitor() {
 
 function closePcMonitor() {
   monitorOpen = false;
+  clearTimeout(taskTimer);
   monitorRequestId++;
   if (monitorTimer) clearTimeout(monitorTimer);
   monitorTimer = null;
@@ -3158,11 +3425,47 @@ try { screen.orientation?.addEventListener?.('change', refreshMonitorLayoutSoon)
 
 if (el.stopAgentBtn) el.stopAgentBtn.addEventListener('click', async () => {
   const r = await stopDshAgentRemote();
-  if (r && r.stopped) toast('已发送急停：电脑上的 DSH 操作正在终止。', '');
+  if (r && r.stopped) toast('已发送急停：电脑操作正在停止。', '');
   else if (r && r.ok) toast('当前没有正在运行的电脑任务。', '');
   else toast('急停失败：' + ((r && r.error) || '检查电脑端 Agent 和网络'), 'error');
 });
 
+let taskTimer;
+let monitorTask;
+async function refreshMonitorTask() {
+  clearTimeout(taskTimer);
+  try {
+    const { task } = await pcRequest('/tasks');
+    monitorTask = task;
+    const status = { running: '执行中', pausing: '正在暂停', paused: '已暂停', stopped: task?.reason === 'USER_TAKEOVER' ? '已接管' : '已停止',
+      stopping: '正在停止', failed: '执行失败', completed: '已完成' };
+    $('monitor-progress').textContent = task ? [status[task.status], task.total && (task.step + '/' + task.total), task.op].filter(Boolean).join(' · ') : '等待任务';
+    $('monitor-pause').hidden = !task || !['pc_flow','desktop_flow','ask_dsh_agent'].includes(task.tool) || !['running','paused'].includes(task.status);
+    $('monitor-pause').textContent = task?.status === 'paused' ? '继续' : '暂停';
+    const dot = $('monitor-dot');
+    const mark = task?.marker;
+    dot.hidden = !mark || !pcScreenInfo || Date.now() + (clockSync?.offset || 0) - mark.at > 2500;
+    if (!dot.hidden) {
+      const x = (mark.x - pcScreenInfo.x) / pcScreenInfo.width;
+      const y = (mark.y - pcScreenInfo.y) / pcScreenInfo.height;
+      const rect = el.monitorImg.getBoundingClientRect();
+      const view = dot.parentElement.getBoundingClientRect();
+      const rotated = el.monitorImg.style.transform.includes('rotate');
+      dot.style.left = rect.left - view.left + (rotated ? 1 - y : x) * rect.width + 'px';
+      dot.style.top = rect.top - view.top + (rotated ? x : y) * rect.height + 'px';
+    }
+  } catch { $('monitor-progress').textContent = '任务状态不可用'; }
+  if (monitorOpen) taskTimer = setTimeout(refreshMonitorTask, 350);
+}
+$('monitor-stop').onclick = async () => {
+  const r = await stopDshAgentRemote();
+  toast(r.ok ? (r.stopped ? '已请求接管' : '没有正在执行的任务') : '接管失败，请检查连接');
+};
+$('monitor-pause').onclick = async () => {
+  if (!monitorTask) return;
+  const result = JSON.parse(await changeFlow(monitorTask.status === 'paused' ? 'resume' : 'pause', monitorTask.taskId));
+  if (!result.ok) toast(result.error);
+};
 if (el.monitorBtn) el.monitorBtn.addEventListener('click', openPcMonitor);
 if (el.monitorClose) el.monitorClose.addEventListener('click', closePcMonitor);
 if (el.monitorImg) {
@@ -3174,6 +3477,7 @@ if (el.monitorImg) {
 // 手机上把页面滑出去不挂断，只是暂停上报；从无障碍设置等页面回来时刷新权限状态
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshPermissionUI();
+  else if (config.localVoice) voice.stop();
 });
 window.addEventListener('focus', () => { refreshPermissionUI(); });
 

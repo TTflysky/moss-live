@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Stdio MCP bridge used by the DSH Agent (moss-dsh profile).
 // It exposes the full PC tool set from moss-pc-agent's /agent-mcp endpoint.
-// MOSS-facing /mcp exposes only ask_dsh_agent, so MOSS never gets raw PC tools.
+// The MOSS-facing /mcp endpoint exposes high-level tools separately.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,7 +22,11 @@ let rpcId = 1;
 async function agentRpc(method, params) {
   const res = await fetch(BASE + '/agent-mcp', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(TOKEN ? { Authorization: 'Bearer ' + TOKEN } : {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(TOKEN ? { Authorization: 'Bearer ' + TOKEN } : {}),
+      ...(process.env.MOSS_DSH_SESSION ? { 'X-Moss-Dsh-Session': process.env.MOSS_DSH_SESSION } : {}),
+    },
     body: JSON.stringify({ jsonrpc: '2.0', id: rpcId++, method, params: params || {} }),
   });
   const text = await res.text();

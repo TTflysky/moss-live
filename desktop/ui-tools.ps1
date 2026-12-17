@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string]$Action = 'snapshot',
   [string]$Name = '',
   [string]$AutomationId = '',
@@ -164,6 +164,7 @@ public class MossWin32 {
         $r = $el.Current.BoundingRectangle
         if ($r.IsEmpty -or $r.Width -le 0 -or $r.Height -le 0) { continue }
         $val = ''
+        $checked = $null
         try {
           if (-not $el.Current.IsPassword) {
             $vp = $null
@@ -173,12 +174,19 @@ public class MossWin32 {
             }
           }
         } catch { $val = '' }
+        try {
+          $toggle = $null
+          if ($el.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle) -and $toggle -ne $null) {
+            $checked = ($toggle.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On)
+          }
+        } catch { $checked = $null }
         $items += [pscustomobject]@{
           index = $items.Count
           type = Get-ShortType $el
           name = [string]$n
           id = [string]$aid
           value = $val
+          checked = $checked
           x = [int]$r.X
           y = [int]$r.Y
           w = [int]$r.Width
@@ -211,8 +219,12 @@ public class MossWin32 {
       if ($h -eq [IntPtr]::Zero) { Out-Json ([pscustomobject]@{ ok = $false; error = 'NO_WINDOW_HANDLE' }); exit 0 }
       try { if ([MossWin32]::IsIconic($h)) { [void][MossWin32]::ShowWindow($h, 9) } } catch { }
       try { [void][MossWin32]::ShowWindow($h, 5) } catch { }
-      $ok = [MossWin32]::SetForegroundWindow($h)
-      Start-Sleep -Milliseconds 100
+      [void][MossWin32]::SetForegroundWindow($h)
+      $watch = [Diagnostics.Stopwatch]::StartNew()
+      while ([MossWin32]::GetForegroundWindow() -ne $h -and $watch.ElapsedMilliseconds -lt 600) {
+        Start-Sleep -Milliseconds 15
+      }
+      $ok = [MossWin32]::GetForegroundWindow() -eq $h
       Out-Json ([pscustomobject]@{ ok = [bool]$ok; title = [string]$win.Current.Name })
     }
     'snapshot' {
@@ -313,7 +325,7 @@ public class MossWin32 {
       foreach ($a in (Get-StartAppEntries)) {
         if ($a.name -match '卸载|Uninstall') { continue }
         if (-not $q -or $a.name.ToLowerInvariant().Contains($q) -or $a.appid.ToLowerInvariant().Contains($q)) { $items += $a }
-        if ($items.Count -ge 40) { break }
+        if ($items.Count -ge [Math]::Max(40, $Max)) { break }
       }
       Out-Json ([pscustomobject]@{ ok = $true; count = $items.Count; apps = $items })
     }

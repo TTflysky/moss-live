@@ -83,6 +83,7 @@ $javaRoot = Join-Path $Proj 'java\com\mosslive\app'
 $sources = @(
     (Join-Path $Build 'gen\com\mosslive\app\R.java'),
     (Join-Path $javaRoot 'MainActivity.java'),
+    (Join-Path $javaRoot 'ApkUpdateManager.java'),
     (Join-Path $javaRoot 'AssetServer.java'),
     (Join-Path $javaRoot 'WsConn.java'),
     (Join-Path $javaRoot 'SessionBus.java'),

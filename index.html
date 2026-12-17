@@ -47,8 +47,8 @@
       </div>
       <div class="topbar-actions">
         <span class="chip" id="status-chip" data-state="idle"><span class="chip-dot"></span><span id="status-text">未连接</span></span>
-        <button class="btn btn-ghost" id="btn-monitor" type="button" title="查看电脑实时画面（只给你看）">电脑画面</button>
-        <button class="btn btn-ghost btn-stop" id="btn-stop-agent" type="button" title="立即停止电脑上的 DSH 操作">急停</button>
+        <button class="btn btn-ghost toolbar-button" id="btn-monitor" type="button" title="查看电脑实时画面（只给你看）" aria-label="电脑画面" hidden><svg class="icon"><use href="#ic-camera"/></svg><span>电脑画面</span></button>
+        <button class="btn btn-danger btn-icon" id="btn-stop-agent" type="button" title="立即停止电脑操作" aria-label="急停" hidden>!</button>
         <button class="btn btn-ghost btn-icon" id="btn-settings" aria-label="对话设置" aria-controls="sheet" aria-expanded="false">
           <svg class="icon"><use href="#ic-sliders"/></svg>
         </button>
@@ -63,6 +63,10 @@
           <div class="orb-title" id="orb-title">点一下开始</div>
           <div class="orb-hint" id="orb-hint">戴上耳机效果最好，直接开口说话就行。</div>
         </div>
+        <button class="orb-visual-toggle" id="orb-visual-toggle" type="button" aria-pressed="false" aria-label="切换到声纹显示">
+          <span class="wave-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span id="orb-visual-label">声纹</span>
+        </button>
       </div>
     </div>
 
@@ -70,6 +74,10 @@
       <button class="btn btn-primary btn-mic" id="btn-start">
         <svg class="icon"><use href="#ic-play"/></svg>
         <span>开始对话</span>
+      </button>
+
+      <button class="btn btn-icon" id="btn-connection-retry" type="button" aria-label="重新连接" title="重新连接" hidden>
+        <svg class="icon"><use href="#ic-refresh"/></svg>
       </button>
       <button class="btn" id="btn-mute" hidden aria-pressed="false">
         <svg class="icon"><use href="#ic-mic"/></svg>
@@ -114,9 +122,13 @@
   <div class="monitor-card" role="dialog" aria-modal="true" aria-label="电脑画面实时监控">
     <div class="monitor-head">
       <strong>电脑画面 · 实时监控</strong>
+      <button class="btn btn-stop" id="monitor-stop" type="button">接管</button>
       <button class="btn btn-ghost" id="monitor-close" type="button">关闭</button>
     </div>
-    <div class="monitor-view"><img id="monitor-img" alt="电脑桌面实时画面"></div>
+    <div class="monitor-view"><img id="monitor-img" alt="电脑桌面实时画面"><span id="monitor-dot" hidden></span></div>
+    <div class="monitor-task"><span id="monitor-progress" aria-live="polite">等待任务</span>
+      <button class="btn btn-ghost" id="monitor-pause" hidden>暂停</button>
+    </div>
     <div class="monitor-hint" id="monitor-hint">这路画面只给用户查看，MOSS 模型不会读取。</div>
   </div>
 </div>
@@ -130,12 +142,14 @@
   </div>
 
   <div class="sheet-body">
+    <div class="settings-section settings-section-first" aria-hidden="true"><span>账户与连接</span><i></i></div>
     <div class="field">
       <div class="field-label">MOSS API Key</div>
       <input class="input" id="cfg-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-...">
       <div class="field-hint" id="key-hint">只存在本机浏览器里，连接时由本机 Node 代理带给 api.mosi.cn，前端代码碰不到响应头。</div>
     </div>
 
+    <div class="settings-section" aria-hidden="true"><span>对话体验</span><i></i></div>
     <div class="field">
       <div class="field-label">助手人设 <span class="field-hint">prompt</span></div>
       <textarea class="textarea" id="cfg-persona" placeholder="例如：你是现场巡检助手，回答保持一句话，看到指示灯异常先提醒。"></textarea>
@@ -175,6 +189,7 @@
       </select>
     </div>
 
+    <div class="settings-section" aria-hidden="true"><span>声音与唤醒</span><i></i></div>
     <div class="field" id="vp-field" hidden>
       <div class="field-label">声纹识别 <span class="field-hint">只回应已启用的声纹</span></div>
       <div class="vp-row">
@@ -218,6 +233,7 @@
       </select>
     </div>
 
+    <div class="settings-section" aria-hidden="true"><span>画面与输出</span><i></i></div>
     <div class="field" id="video-field">
       <div class="field-label">实时画面 <span class="field-hint">video.state</span></div>
       <div class="vp-row">
@@ -283,6 +299,7 @@
       <div class="field-hint">提前发送量越大越抗网络抖动，太小容易卡顿；0 使用服务端默认值。</div>
     </div>
 
+    <div class="settings-section" aria-hidden="true"><span>会话与记忆</span><i></i></div>
     <div class="field">
       <div class="field-label">记忆与后台委派 <span class="field-hint">memory_scope / delegation</span></div>
       <div class="field-row">
@@ -313,6 +330,7 @@
       <div class="field-hint">接通后点击「播报」，助手会直接朗读；不需要等用户说话。</div>
     </div>
 
+    <div class="settings-section" aria-hidden="true"><span>隐私与权限</span><i></i></div>
     <div class="field" id="perm-field">
       <div class="field-label">权限中心 <span class="field-hint">手机系统能力</span></div>
       <div class="perm-row">
@@ -334,6 +352,7 @@
       <div class="field-hint">只记录稳定偏好、身份、长期项目、明确让记住的事；每次通话结束自动提炼。注入时挑选相关记忆，完整记忆库可在上面查看和删除。</div>
     </div>
 
+    <div class="settings-section" aria-hidden="true"><span>自动化</span><i></i></div>
     <div class="field">
       <div class="field-label">工具调用 <span class="field-hint">session.tools</span></div>
       <label class="check-line"><input type="checkbox" id="cfg-tools-enabled" checked> 启用内置客户端工具（当前时间 / 打开链接）</label>
@@ -368,6 +387,7 @@
       <div class="field-hint">server 模式的平台沙箱任务会显示进度与结果；client 模式需自备执行器，本应用只负责转发委派事件。文件需先通过 MOSS `/v1/files` 上传拿到 file_id，再在这里关联到会话。</div>
     </div>
 
+    <div class="settings-section" aria-hidden="true"><span>设备连接</span><i></i></div>
     <div class="field" id="pc-field">
       <div class="field-label">电脑 MCP <span class="field-hint">操作电脑</span></div>
       <div class="field-mini">操作对象
@@ -380,6 +400,9 @@
       <div class="field-hint">手机上只给模型手机工具（打开 App/定位/网页），电脑模式只给电脑工具；通话中打开手机屏幕共享会自动切到手机，关闭后切回电脑。修改模式在下次开始对话生效。</div>
       <label class="check-line"><input type="checkbox" id="cfg-pc-enabled"> 启用电脑 MCP 工具</label>
       <label class="check-line"><input type="checkbox" id="cfg-pc-video" checked> 允许在手机里查看电脑实时画面（只给用户看，不送给 MOSS 模型）</label>
+      <label class="check-line"><input type="checkbox" id="cfg-local-voice"> 电脑模式下本地执行明确口令（打开应用、滚动、缩放、切换标签、说出工作流全名）</label>
+      <label class="check-line"><input type="checkbox" id="cfg-incremental"> 允许提前滚动和打开唯一匹配的应用（字幕稳定 450 毫秒后执行，已执行的动作无法撤回）</label>
+      <label class="check-line"><input type="checkbox" id="cfg-takeover"> 操作实体键鼠时立即接管电脑（需原生服务）</label>
       <input class="input" id="cfg-pc-url" placeholder="电脑端地址，例如 http://192.168.1.10:8788/mcp" autocapitalize="off" spellcheck="false">
       <input class="input" id="cfg-pc-token" type="password" autocomplete="off" placeholder="访问令牌（与电脑端 config 一致，可留空）">
       <div class="vp-row">
@@ -396,6 +419,16 @@
         <button class="btn" id="moss-pricing" type="button">积分包价格</button>
       </div>
       <div class="field-hint">余额、积分包、自动续费和 API Key 都在 MOSS 官方控制台管理。点按钮会用浏览器打开 platform.moss.cn，登录你的 MOSS 账号后直接充值续费；本应用不保存支付信息。</div>
+    </div>
+
+    <div class="field app-update-field" id="app-update-field" hidden>
+      <div class="field-label">应用更新 <span class="field-hint" id="app-version"></span></div>
+      <div class="update-row">
+        <button class="btn btn-primary" id="app-update-check" type="button">检查更新</button>
+        <button class="btn btn-ghost" id="app-update-cancel" type="button" hidden>取消下载</button>
+      </div>
+      <div class="field-hint" id="app-update-status" aria-live="polite">检查官方发行页的新版安装包</div>
+      <progress id="app-update-progress" max="100" value="0" hidden></progress>
     </div>
   </div>
 

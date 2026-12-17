@@ -99,13 +99,26 @@ public class SessionService extends Service implements RealtimeSession.Listener 
             return START_NOT_STICKY;
         }
 
+        // START_STICKY may redeliver a null intent after Android kills the process.
+        // Never turn that service restart into a fresh paid realtime handshake.
+        if (intent == null && session == null) {
+            alive = false;
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+        if (!ACTION_START.equals(action) && session == null) {
+            alive = false;
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+
         startForegroundSafely();
         alive = true;
 
-        if (session == null || !SessionBus.isRunning()) {
+        if (ACTION_START.equals(action) && session == null) {
             startSession();
         }
-        return START_STICKY;
+        return session == null ? START_NOT_STICKY : START_STICKY;
     }
 
     @Override
@@ -218,6 +231,7 @@ public class SessionService extends Service implements RealtimeSession.Listener 
         final JSONObject activeConfig = config;
         final RealtimeSession s = new RealtimeSession(this, apiKey, model, activeConfig, am, this);
         session = s;
+        publishState("connecting");
         // 建连、开设备都要阻塞，不能占主线程（会抛 NetworkOnMainThreadException）
         new Thread(new Runnable() {
             @Override

@@ -48,6 +48,7 @@ http://192.168.0.200:8788/mcp
 | `pc_mouse_move`（原地移动） | 约 5ms（5 次 4.4–6.8ms） |
 | `pc_ui_snapshot` | 约 48ms 平均（2 次约 24–37ms，首次约 126ms） |
 | `pc_screenshot`（只返回画面尺寸/坐标基准） | 约 2ms |
+| `pc_list_apps` | 查询应用显示名与 AppID |
 | `pc_list_windows` | 约 179ms 平均（旧版每次冷启动 PowerShell 约 561ms） |
 | Helper 真实 JPEG 屏幕截图（1280×720） | 约 59–68ms（首次 109ms） |
 
@@ -55,14 +56,14 @@ http://192.168.0.200:8788/mcp
 
 ## 手机端设置
 
-moss-live 设置 →「电脑 MCP」→ 勾选启用（可选「把电脑桌面作为实时画面推给 MOSS」）→ 填 `http://电脑IP:8788/mcp` 和 token → 点「测试连接」→「保存并应用」。连接成功后自动把 14 个工具加入 `session.tools`（`allowShell=true` 再增加 `pc_run_command`）：
+在手机电脑 MCP 设置中填写 `http://电脑IP:8788/mcp` 和相同的 Token，测试连接并保存。手机读取五个高层工具。下表列出 `/agent-mcp` 的 15 个 Harness 工具及可选的命令工具。
 
 | 工具 | 作用 |
 | --- | --- |
 | `pc_list_windows` | 列出当前有可见窗口的程序 |
 | `pc_ui_snapshot` | 读取活动窗口的 UI 自动化控件树（类型/名称/AutomationId/坐标） |
 | `pc_click_control` | 按名称或 AutomationId 点击标准控件，支持 invoke/select/toggle 或坐标点击 |
-| `pc_screenshot` | 返回当前桌面视频画面的像素尺寸和坐标基准（不返回图片） |
+| `pc_screenshot` | 返回 JPEG 图片及屏幕坐标元数据 |
 | `pc_flow` | dsh-skydive fork 的通用 Windows 固定计划执行器：一次调用执行多步并返回每步回执与最终 UI 快照 |
 | `pc_mouse_move` | 按桌面视频画面像素坐标移动鼠标 |
 | `pc_mouse_click` | 按画面坐标左键/右键/中键点击，`count:2` 支持双击 |
@@ -88,12 +89,7 @@ moss-live 设置 →「电脑 MCP」→ 勾选启用（可选「把电脑桌面�
 
 ## 实时桌面视频
 
-手机在通话中会从 `GET /video?maxSide=960&fps=8&bitrate=800` 拉取桌面视频：电脑端用 ffmpeg 的 `gdigrab` + `libvpx` 输出 VP8 IVF 帧，Node 拆帧后以 `[4字节长度][1字节关键帧][VP8帧]` 推给手机；手机原生以 tagged-v1 `0x06` 屏幕帧转发给 MOSS 当前会话。MOSS-Live-1.1 不支持静态图片输入，所以桌面画面走实时视频流，模型看到的画面像素就是鼠标工具的坐标空间。
-
-- ffmpeg 路径在 `config.json` 的 `ffmpegPath`，默认 `D:\ffmpeg\bin\ffmpeg.exe`；需要带 `libvpx` 编码器。
-- 手机设置里的 `videoMaxLongSide`（默认 960）决定视频长边；1920×1080 屏幕会推 960×540，鼠标工具会自动按比例映射回 1920×1080 真实屏幕坐标。输出画面叠加 10×10 网格（每格约 96×54 像素）帮助模型估计坐标；模型提示中要求标准控件优先用 `pc_ui_snapshot + pc_click_control`，坐标鼠标用于桌面图标、任务栏、网页和自绘界面。
-- 视频开启后，模型先看屏幕再调用鼠标工具；`pc_screenshot` 只返回画面尺寸/坐标系，不再发图片。
-- 手机端「操作对象」支持自动/手机/电脑：打开手机屏幕共享会自动切到手机工具并停掉电脑视频；关闭后自动恢复电脑视频与工具集。
+手机监控和驾驶舱通过 `/monitor.jpg` 查看桌面。DSH 使用 `pc_screenshot` 按需获取独立的 MCP 图像。`/video` 保留给旧客户端。
 
 ## 协议
 
@@ -101,14 +97,15 @@ moss-live 设置 →「电脑 MCP」→ 勾选启用（可选「把电脑桌面�
 
 ## 已知边界
 
-- 工具结果是文本（控件树/状态/路径），不把截图像素回传给模型；视觉理解仍走 MOSS-Live 的视频输入，或在文字 UI 树足够时直接操作。
 - `SendKeys` 操作当前焦点窗口，执行前先用 `pc_ui_snapshot` 确认目标控件；涉及删除、付款、发送消息等高风险操作建议用户在电脑端确认。
 - 同一时间只用一个手机端设置页连接；`allowShell=true` 时 PowerShell 以当前用户权限执行。
 
 ## AgentBridge / 最终 MOSS 架构
 
-- `moss-pc-agent` 现在有两个 MCP 路径：`/mcp` 只给 MOSS，工具只有 `ask_dsh_agent`；`/agent-mcp` 给 DSH Agent 的 stdio MCP 包装器，暴露完整 15 个 `pc_*` 工具。
+- `moss-pc-agent` 的 `/mcp` 给 MOSS 暴露 `desktop_quick`、只读 `desktop_apps`、`desktop_open`、`desktop_flow` 和 `ask_dsh_agent`。直连工具由通用本机执行层直接处理，不要求 DSH SDK 在线。`/agent-mcp` 给 DSH Harness 的 stdio MCP 包装器暴露电脑能力。
+- 桌面执行层与 Harness 解耦。其他 Harness 可复用 `/agent-mcp` 的电脑工具契约，MOSS 语音对话可直接调用 `desktop_open` 或 `desktop_flow`，复杂任务由当前 DSH Harness 处理。
+- DSH SDK 仅作为可选复杂任务 Harness。常驻探针监测 SDK 进程与初始化状态，掉线后用指数退避自动重建，恢复状态可在 `/health` 和驾驶舱查看。探针不会重放失败中的电脑任务。
 - `mcp-bridge.mjs`：stdio MCP ↔ `/agent-mcp` 的转发器。
-- `setup-dsh-profile.ps1`：从现有 DSH `headless` profile 复制模型配置生成 `moss-dsh`，追加 `mcp-moss-pc` 客户端。
+- `setup-dsh-sdk-profile.ps1` 从 DSH `sdk` profile 生成 `moss-dsh-sdk`，追加 `mcp-moss-pc` 客户端。
 - `config.json` 的 `dsh` 段配置 DSH CLI 路径、profile、cwd、超时和审批策略；代码中无应用名/路径特调。
 - `GET /monitor.jpg`：只给用户监控面板的 1280×720 JPEG 截帧；与 MOSS 模型工具链分离。

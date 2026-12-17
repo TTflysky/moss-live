@@ -2,6 +2,8 @@
 // moss-pc-agent: 本地 MCP JSON-RPC 服务，把 Windows 电脑操作暴露成工具给 moss-live 手机端桥接。
 // 运行：node moss-pc-agent.mjs
 
+import { DesktopTasks, Workflows, planLines } from './tasks.mjs';
+import { nativeWorker } from './native.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,6 +11,7 @@ import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createWinFlow } from './skydive-pc/src/win-flow.mjs';
+import { shortcut as parseDesktopShortcut } from './skydive-pc/src/commands.js';
 import { createDshSdkSession } from './dsh-sdk-bridge.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +46,80 @@ const dshSession = createDshSdkSession({
   getConfig: () => config.dsh || {},
   defaultCwd: WORKSPACE,
 });
+dshSession.startProbe();
+const tasks = new DesktopTasks();
+const workflows = new Workflows(path.join(path.dirname(CONFIG_PATH), 'workflows.json'));
+let observation;
+function endObservation(action) {
+  if (!observation) return;
+  clearTimeout(observation.timer);
+  observation = null;
+  native.request({ Action: 'unobserve' });
+  workflows.change({ action });
+}
+async function observeApplications() {
+  if (observation || workflows.recording) throw Error('ALREADY_RECORDING');
+  if (!native.state.ready) throw Error('NATIVE_OFFLINE');
+  workflows.change({ action: 'record' });
+  const session = observation = {};
+  try {
+    await apps();
+    if (session !== observation) throw Error('OBSERVATION_CANCELLED');
+    const start = await native.request({ Action: 'observe' });
+    if (!start.ok || session !== observation) throw Error('OBSERVATION_CANCELLED');
+    session.origin = start.window;
+    session.timer = setTimeout(() => {
+      if (session === observation) endObservation(workflows.recording.length ? 'finish' : 'discard');
+    }, 300000);
+  } catch (err) {
+    if (session === observation) endObservation('discard');
+    throw err;
+  }
+}
+const native = nativeWorker(config.nativeWorker === false ? null : path.join(__dirname, 'DesktopWorker.exe'), reason => {
+  if (reason === 'DOUBLE_ESCAPE' || tasks.active?.armed) stopDshAgent(reason);
+  if (reason === 'TAKEOVER_DISCONNECTED') endObservation('discard');
+}, event => {
+  if (observation?.origin != null && event.window !== observation.origin) {
+    workflows.observeApplication(event.app, appsCache);
+  }
+});
+let appsCache = [];
+let appsUpdated = 0;
+let refreshing;
+async function apps(query = '', all = false) {
+  if (Date.now() - appsUpdated > 300000) {
+    refreshing ??= runPowerShellOneShot(PS1, { Action: 'listapps', Max: 4096 }).then(result => {
+      if (!result.ok) throw Error(result.error);
+      appsCache = [].concat(result.apps || []);
+      appsUpdated = Date.now();
+    }).finally(() => { refreshing = null; });
+    await refreshing;
+  }
+  const q = String(query).trim().toLowerCase();
+  const matches = appsCache.filter(a => [a.name, a.appid].some(s => String(s).toLowerCase().includes(q)));
+  const items = all ? matches : matches.slice(0, 40);
+  return { ok: true, count: items.length, apps: items, updatedAt: appsUpdated };
+}
+
+const taskTelemetry = [];
+function deriveTiming(metric) {
+  const { startedAt, speechEnd, firstActionMs, firstDispatchMs, stoppedAt, stopSent, finishedAt } = metric;
+  if (Number.isFinite(speechEnd)) {
+    if (Number.isFinite(firstActionMs)) metric.speechToActionMs = startedAt + firstActionMs - speechEnd;
+    if (Number.isFinite(firstDispatchMs)) metric.speechToDispatchMs = startedAt + firstDispatchMs - speechEnd;
+  }
+  if (Number.isFinite(stoppedAt)) {
+    if (Number.isFinite(stopSent)) metric.stopToGateMs = stoppedAt - stopSent;
+    metric.stopToFinishMs = finishedAt - stoppedAt;
+  }
+}
+
+function recordTaskMetric(metric) {
+  deriveTiming(metric);
+  taskTelemetry.push({ ...metric, at: Date.now() });
+  if (taskTelemetry.length > 500) taskTelemetry.splice(0, taskTelemetry.length - 500);
+}
 
 // 最近一次截图的坐标映射：模型给出的坐标是截图图片像素，转换成电脑屏幕坐标
 let lastScreenMeta = null;
@@ -157,6 +234,7 @@ function startPsDaemon() {
   child.stdout.setEncoding('utf8');
   child.stderr.setEncoding('utf8');
   child.stdout.on('data', (chunk) => {
+    if (psDaemon !== child) return;
     psBuffer += chunk;
     let idx;
     while ((idx = psBuffer.indexOf('\n')) >= 0) {
@@ -181,8 +259,10 @@ function startPsDaemon() {
   child.on('error', (err) => {
     console.warn('[moss-pc] helper spawn error:', err.message);
   });
+  child.stdin.on('error', () => child.kill());
   child.on('exit', (code, signal) => {
-    if (psDaemon === child) psDaemon = null;
+    if (psDaemon !== child) return;
+    psDaemon = null;
     const pending = psPending;
     psPending = null;
     if (pending) pending.finish({ ok: false, error: 'HELPER_EXITED:' + String(code) + ':' + String(signal) });
@@ -209,7 +289,7 @@ function daemonSend(args, timeoutMs) {
     psPending = { finish };
     timer = setTimeout(() => {
       finish({ ok: false, error: 'HELPER_TIMEOUT' });
-      try { if (psDaemon) psDaemon.kill(); } catch {}
+      if (psDaemon === child) psDaemon = null;
       try { child.kill(); } catch {}
     }, timeoutMs);
     try {
@@ -221,7 +301,36 @@ function daemonSend(args, timeoutMs) {
 }
 
 function daemonRequest(args, timeoutMs = 15000) {
-  const job = psQueue.then(() => daemonSend(args, timeoutMs));
+  const task = tasks.current;
+  const job = psQueue.then(async () => {
+    if (task?.stopped || (task?.paused && task.state.tool === 'ask_dsh_agent') || (task && tasks.active !== task)) return { ok: false, error: 'STOPPED_BY_USER' };
+    const action = !['listapps','listwindows','snapshot','screeninfo','screenshot'].includes(args.Action);
+    const state = task?.state;
+    if (action && state) {
+      state.firstDispatchMs ??= Date.now() - state.startedAt;
+      if (Number.isFinite(args.X) && Number.isFinite(args.Y)) {
+        state.marker = { x: args.X, y: args.Y, at: Date.now() };
+      }
+    }
+    let result;
+    if (args.Action === 'mark') {
+      result = await native.request(args);
+    } else if (native.state.ready && ['movexy','clickxy','scrollxy','screeninfo','listwindows'].includes(args.Action)) {
+      result = await native.request(args);
+    } else if (native.state.ready && args.Action === 'openapp' && !args.AppArgs && appsUpdated > Date.now() - 300000 &&
+        appsCache.filter(a => a.name === args.Target).length === 1) {
+      const app = appsCache.find(a => a.name === args.Target);
+      result = await native.request({ Action: 'launch', AppId: app.appid });
+      if (result.ok) Object.assign(result, { target: app.name, started: app.name, appName: app.name });
+    } else result = await daemonSend(args, timeoutMs);
+    if (action && state && result.ok) {
+      state.firstActionMs ??= Date.now() - state.startedAt;
+      if (args.Action === 'click' && Number.isFinite(result.x) && Number.isFinite(result.y)) {
+        state.marker = { x: result.x, y: result.y, at: Date.now() };
+      }
+    }
+    return result;
+  });
   psQueue = job.catch(() => undefined);
   return job;
 }
@@ -242,11 +351,10 @@ function stopPsDaemon() {
   psDaemon = null;
 }
 
-process.on('exit', () => { stopPsDaemon(); try { dshSession.shutdown(); } catch {} });
+process.on('exit', () => { native.close(); stopPsDaemon(); try { dshSession.shutdown(); } catch {} });
 process.on('SIGINT', () => { stopPsDaemon(); try { dshSession.shutdown(); } catch {}; process.exit(0); });
 process.on('SIGTERM', () => { stopPsDaemon(); try { dshSession.shutdown(); } catch {}; process.exit(0); });
-process.on('SIGINT', () => { stopPsDaemon(); process.exit(0); });
-process.on('SIGTERM', () => { stopPsDaemon(); process.exit(0); });
+
 
 function runShell(command) {
   return new Promise((resolve) => {
@@ -292,7 +400,8 @@ function runShell(command) {
 const winFlow = createWinFlow({
   runAction: (args, timeoutMs) => runPowerShellFile(PS1, args, timeoutMs || 8000),
   getScreenInfo,
-  toScreenCoords,
+  changes: native,
+  boundary: (lines, i) => tasks.boundary(lines, i),
 });
 
 const TOOLS = [
@@ -350,7 +459,7 @@ const TOOLS = [
   },
   {
     name: 'pc_flow',
-    description: '在电脑上一次性执行多步固定计划并自动验证（dsh-skydive fork 的 Windows 通用流程引擎，走常驻 Helper）。plan 每行一步，支持：window 窗口标题片段 / open 目标路径或URL [| 启动参数] / focus [窗口标题] / find 控件名称 / invoke 元素序号或ID / click 元素ID 或整屏千分比坐标(0-999) [double|right] / type 文字 / paste 文字 / key 组合键(ctrl+s 等) / scroll up|down 行数 / wait 毫秒(1-2000) / expect 界面文字 / activate / show / done / refresh。失败即停；返回每步回执和最终 ui 快照。多步连续操作（填表、菜单、对话框）优先一次调用它；单步或视觉坐标点击继续用 pc_click_control / pc_mouse_*。',
+    description: '在电脑上一次性执行多步固定计划并自动验证（dsh-skydive fork 的 Windows 通用流程引擎，走常驻 Helper）。plan 每行一步，支持：window 窗口标题片段 / open 目标路径或URL [| 启动参数] / focus [窗口标题] / ready 窗口标题 / mark X Y 仅标注 / find 控件名称 / invoke 元素序号或ID / click 元素ID 或整屏千分比坐标(0-999) [double|right] / type 文字 / paste 文字 / key 组合键(ctrl+s 等) / scroll up|down 行数 / wait 毫秒(1-2000) / expect 界面文字 / activate / show / done / refresh。失败即停；返回每步回执和最终 ui 快照。多步连续操作（填表、菜单、对话框）优先一次调用它；单步或视觉坐标点击继续用 pc_click_control / pc_mouse_*。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -495,11 +604,68 @@ if (config.allowShell) {
 
 const MOSS_TOOLS = [
   {
-    name: 'ask_dsh_agent',
-    description: '把电脑操作任务交给独立的 DSH Agent（Windows 电脑操作代理，具备本机电脑工具和 dsh-skydive 流程能力）。当用户要求操作电脑上的程序、窗口、文件或完成多步电脑任务时，调用本工具描述目标即可；DSH Agent 会自己观察界面、规划、点击、输入、执行并验证，然后返回最终结果。不要自己拆成鼠标键盘步骤，也不要声称已经操作。',
+    name: 'desktop_quick',
+    description: '将完全明确的单步桌面口令交给本机快速执行器。仅支持封闭白名单里的点击、输入、按键、缩放和滚动口令，不适合复合或含糊任务。',
     inputSchema: {
       type: 'object',
       properties: {
+        command: { type: 'string', description: '用户刚说出的完整、单一桌面操作口令' },
+        window: { type: 'string', description: '可选目标窗口标题片段' },
+        taskId: { type: 'string', description: '调用关联 ID，用于耗时诊断' },
+      },
+      required: ['command'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'desktop_apps',
+    description: '读取本机应用索引，按名称查找已安装或可启动的 Windows 应用。此操作只读。',
+    inputSchema: {
+      type: 'object',
+      properties: { query: { type: 'string', description: '可选应用名称筛选词' } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'desktop_open',
+    description: '快速打开 Windows 应用、文件或网址，直接由本机执行，适合明确的单步启动指令。复杂、不确定或涉及多应用规划的电脑任务交给 ask_dsh_agent。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        target: { type: 'string', description: '应用显示名、可执行文件路径、文件/文件夹路径或 URL' },
+        args: { type: 'string', description: '可选启动参数' },
+        taskId: { type: 'string', description: '可选的调用关联 ID，用于耗时诊断' },
+      },
+      required: ['target'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'desktop_flow',
+    description: '通过本机 skydive-pc 流程引擎一次执行确定的 Windows 多步操作，每行一条受支持指令。适合目标清楚、步骤确定的操作。涉及不确定判断、跨应用搜索或复杂规划时使用 ask_dsh_agent。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['start','status','pause','replace','resume','stop'], description: '默认 start。status 查询当前任务。控制需传 taskId。暂停到 paused 后可用 revision 替换剩余 plan 或 DSH 完整 objective，再 resume。' },
+        objective: { type: 'string', description: '暂停后替换 DSH 任务的完整目标' },
+        revision: { type: 'integer' },
+        workflow: { type: 'string', description: '用户明确要求执行已保存工作流时，传入完整名称，替代 plan' },
+        plan: { type: 'string', description: '新流程每行一步。ready 窗口标题 等待窗口，expect 标签 = 1 等待勾选。mark X Y 在主屏标注 0..999 的归一化位置，仅指示，不点击。' },
+        background: { type: 'boolean', description: '异步受理，返回任务 ID。受理不等于执行完成。' },
+        window: { type: 'string', description: '可选的目标窗口标题片段' },
+        taskId: { type: 'string', description: '可选的调用关联 ID，用于耗时诊断' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'ask_dsh_agent',
+    description: '将需要不确定判断、跨应用探索、复杂规划或代码分析的电脑任务交给 DSH Harness。它会观察界面、规划、执行并验证。简单打开应用优先 desktop_open，确定步骤优先 desktop_flow。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        background: { type: 'boolean', description: '异步受理后使用 desktop_flow 的 status 查询状态' },
         objective: { type: 'string', description: '要 DSH Agent 在电脑上完成的任务，写清应用/窗口/目标与需要返回的结果' },
       },
       required: ['objective'],
@@ -510,10 +676,15 @@ const MOSS_TOOLS = [
 let dshBusy = false;
 let dshChild = null;
 let dshStopCurrent = null;
-let pcFlowAbort = false;
+async function runPcFlow(plan, windowTitle = '') {
+  const lines = planLines(plan);
+  const job = tasks.current;
+  if (job && job.state.tool !== 'ask_dsh_agent' && !windowTitle) job.plan = lines;
+  return winFlow.execute(plan, windowTitle, () => job?.stopped || (job?.paused && job.state.tool === 'ask_dsh_agent'));
+}
 
 function stopDshAgentLegacy() {
-  pcFlowAbort = true;
+  tasks.stop();
   const stopper = dshStopCurrent;
   const child = dshChild;
   if (!stopper && !child) return false;
@@ -533,13 +704,14 @@ function quoteCmdArg(value) {
   return '"' + String(value).replace(/"/g, '') + '"';
 }
 
-function stopDshAgent() {
-  pcFlowAbort = true;
-  return dshSession.stop();
+function stopDshAgent(reason) {
+  endObservation('discard');
+  const stopped = tasks.stop(reason);
+  return dshSession.stop() || stopped;
 }
 
 function runDshAgent(args) {
-  return dshSession.ask(args);
+  return tasks.runHarness(args.objective || '', objective => dshSession.ask({ ...args, objective }), () => dshSession.stop());
 }
 
 function runDshAgentLegacy(args) {
@@ -559,7 +731,6 @@ function runDshAgentLegacy(args) {
       return;
     }
     dshBusy = true;
-    pcFlowAbort = false;
     const started = Date.now();
     const profile = String(dsh.profile || 'moss-dsh');
     const timeoutMs = Math.max(10000, Number(dsh.timeoutMs) || 180000);
@@ -681,6 +852,24 @@ function runDshAgentLegacy(args) {
 async function callTool(name, args = {}) {
   const a = args && typeof args === 'object' ? args : {};
   switch (name) {
+    case 'desktop_quick': {
+      if (/[\r\n]/.test(a.command)) return { ok: false, error: 'INVALID_SHORTCUT' };
+      const step = parseDesktopShortcut(String(a.command || ''));
+      if (!step) return { ok: false, error: 'QUICK_COMMAND_NOT_SUPPORTED', fallback: 'desktop_flow 或 ask_dsh_agent' };
+      let line;
+      if (step.op === 'type') line = 'type ' + step.text;
+      else if (step.op === 'find') line = 'find ' + step.text;
+      else if (step.op === 'key') line = 'key ' + [...(step.mods || []), step.key].join('+');
+      else if (step.op === 'scroll') {
+        if (step.dx) return { ok: false, error: 'QUICK_HORIZONTAL_SCROLL_UNSUPPORTED' };
+        const direction = step.dy > 0 ? 'up' : 'down';
+        const amount = Math.max(Math.abs(step.dy), 1);
+        line = 'scroll ' + direction + ' ' + amount;
+      } else return { ok: false, error: 'QUICK_COMMAND_NOT_SUPPORTED' };
+      return await runPcFlow(line + '\ndone', String(a.window || ''));
+    }
+    case 'desktop_apps':
+      return apps(a.query);
     case 'pc_list_windows':
       return await runPowerShellFile(PS1, { Action: 'listwindows' });
     case 'pc_ui_snapshot':
@@ -700,9 +889,18 @@ async function callTool(name, args = {}) {
     case 'pc_type_text':
       return await runPowerShellFile(PS1, { Action: 'type', Text: a.text || '' });
     case 'pc_list_apps':
-      return await runPowerShellFile(PS1, { Action: 'listapps', Name: a.query || '' });
+      return apps(a.query);
     case 'pc_flow':
-      return await winFlow.execute(String(a.plan || ''), String(a.window || a.windowTitle || ''), () => pcFlowAbort);
+      return await runPcFlow(String(a.plan || ''), String(a.window || a.windowTitle || ''));
+    case 'desktop_open':
+      if (a.indexed) {
+        await apps();
+        if (a.args || appsCache.filter(app => app.name === a.target).length !== 1) return { ok: false, error: 'APP_NOT_UNIQUE' };
+      }
+      if (!a.args && tasks.current) tasks.current.plan = ['open ' + a.target];
+      return await callTool('pc_open_app', { target: a.target, args: a.args });
+    case 'desktop_flow':
+      return await runPcFlow(String(a.plan || ''), String(a.window || ''));
     case 'ask_dsh_agent':
       return await runDshAgent(a);
     case 'pc_press_key':
@@ -827,6 +1025,69 @@ async function callTool(name, args = {}) {
     default:
       return { ok: false, error: 'UNKNOWN_TOOL', name };
   }
+}
+
+function controlTask(body) {
+  if (body.action === 'status') {
+    return { ok: true, task: tasks.status(body.taskId) };
+  }
+  if (body.action === 'stop') {
+    if (!body.taskId || tasks.active?.state.taskId !== body.taskId) throw Error('STALE_TASK');
+    return { ok: true, stopped: stopDshAgent(body.revised ? 'VOICE_REVISED' : 'STOPPED_BY_USER') };
+  }
+  return { ok: true, task: tasks.control(body) };
+}
+
+async function callToolWithTelemetry(name, args = {}, timing = {}, harnessChild = false) {
+  if (name === 'desktop_flow' && args.action && args.action !== 'start') return controlTask(args);
+  const tool = [...MOSS_TOOLS, ...TOOLS].find(t => t.name === name);
+  if (tool?.annotations?.readOnlyHint) {
+    const start = Date.now();
+    const result = await callTool(name, args);
+    recordTaskMetric({ tool: name, elapsedMs: Date.now() - start, ok: result?.ok !== false });
+    return result;
+  }
+  if (observation) return { ok: false, error: 'LEARNING_IN_PROGRESS' };
+  if (name === 'desktop_flow' && args.workflow) {
+    const item = workflows.items.find(w => w.name === args.workflow);
+    if (!item || args.plan) return { ok: false, error: 'CHECK_WORKFLOW_NAME' };
+    args = { ...args, plan: item.plan };
+  }
+  if (name === 'desktop_flow' || name === 'pc_flow') planLines(args.plan);
+  const execute = async () => {
+    const job = tasks.current;
+    if (name === 'desktop_flow' && args.workflow && /^open /m.test(args.plan)) {
+      await apps();
+      const targets = planLines(args.plan).filter(line => line.startsWith('open '));
+      if (targets.some(line => appsCache.filter(app => app.name === line.slice(5)).length !== 1)) {
+        return { ok: false, error: 'APP_NOT_UNIQUE' };
+      }
+    }
+    if (args.takeover === true && !job.armed) {
+      job.armed = true;
+      if (!native.state.input || !(await native.request({ Action: 'arm' })).ok) return { ok: false, error: 'TAKEOVER_UNAVAILABLE' };
+    }
+    if (job.stopped) return { ok: false, error: 'STOPPED_BY_USER' };
+    if (job.paused && name === 'ask_dsh_agent') {
+      job.state.status = 'paused';
+      await new Promise(resolve => { job.wake = resolve; });
+      if (job.stopped) return { ok: false, error: 'STOPPED_BY_USER' };
+      if (job.objective) args.objective = job.objective;
+    }
+    return callTool(name, args);
+  };
+  const finish = (state, result, job) => {
+    const executed = result?.steps?.length ?? job.plan?.length;
+    workflows.learn(result?.ok && !job.stopped ? job.plan?.slice(0, executed) : null);
+    if (job.armed && native.state.ready) native.request({ Action: 'disarm' });
+    const metric = { ...state, ok: result?.ok !== false };
+    delete metric.marker;
+    for (const key of ['speechEnd','subtitle','intentAt','modelToolAt','dispatch','syncErrorMs','replyAudioAt']) {
+      if (Number.isFinite(timing?.[key])) metric[key] = timing[key];
+    }
+    recordTaskMetric(metric);
+  };
+  return tasks.run(name, args, execute, finish, ['desktop_flow','ask_dsh_agent'].includes(name) && args.background === true, harnessChild);
 }
 
 function rpcResult(id, result) {
@@ -1026,7 +1287,7 @@ function readJsonBody(req, limit = 32768) {
   });
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const send = (status, body, contentType = 'application/json; charset=utf-8') => {
     res.writeHead(status, {
       'Content-Type': contentType,
@@ -1044,7 +1305,47 @@ const server = http.createServer((req, res) => {
   const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
   const urlPath = urlObj.pathname;
   if (req.method === 'GET' && (urlPath === '/health' || urlPath === '/')) {
-    send(200, JSON.stringify({ ok: true, name: 'moss-pc-agent', tools: TOOLS.length, mossTools: MOSS_TOOLS.map(t => t.name), workspace: WORKSPACE, shell: !!config.allowShell, helper: psDaemon ? 'persistent' : 'off', flow: 'skydive-pc', dsh: !!(config.dsh && config.dsh.enabled !== false && config.dsh.command), dshBusy: dshSession.isBusy() }));
+    const dsh = dshSession.getState();
+    send(200, JSON.stringify({ ok: true, name: 'moss-pc-agent', tools: TOOLS.length, mossTools: MOSS_TOOLS.map(t => t.name), workspace: WORKSPACE, shell: !!config.allowShell, helper: psDaemon ? 'persistent' : 'off', flow: 'skydive-pc', dsh: !!(config.dsh && config.dsh.enabled !== false && config.dsh.command), dshBusy: dshSession.isBusy(), dshProbe: { status: dsh.status, lastProbeAt: dsh.probeAt, recovering: dsh.recovering, recoveryAttempt: dsh.recoveryAttempt, error: dsh.error } }));
+    return;
+  }
+  if (req.method === 'POST' && urlPath === '/telemetry') {
+    if (!authOk(req, urlObj)) return send(401, JSON.stringify({ ok: false, error: 'unauthorized' }));
+    try {
+      const body = await readJsonBody(req);
+      const metric = tasks.recent.get(body.taskId);
+      if (!metric) throw Error('UNKNOWN_TASK');
+      for (const key of ['speechEnd', 'clientReceived', 'clientElapsedMs', 'stopSent', 'replyAudioAt', 'modelToolAt', 'subtitle']) {
+        if (Number.isFinite(body[key])) metric[key] = body[key];
+      }
+      const saved = taskTelemetry.findLast(t => t.taskId === body.taskId);
+      if (saved) {
+        Object.assign(saved, metric);
+        delete saved.marker;
+        deriveTiming(saved);
+      }
+      send(200, JSON.stringify({ ok: true }));
+    } catch (err) { send(400, JSON.stringify({ ok: false, error: err.message })); }
+    return;
+  }
+  if (req.method === 'GET' && urlPath === '/telemetry') {
+    if (!authOk(req, urlObj)) { send(401, JSON.stringify({ ok: false, error: 'unauthorized' })); return; }
+    const metrics = taskTelemetry.slice(-100);
+    function distribution(key) {
+      const values = metrics.map(item => item[key]).filter(Number.isFinite).sort((a, b) => a - b);
+      const percentile = p => values[Math.ceil(p * values.length) - 1] ?? null;
+      return { count: values.length, p50Ms: percentile(0.5), p95Ms: percentile(0.95) };
+    }
+    send(200, JSON.stringify({ ok: true, ...distribution('elapsedMs'),
+      speechToAction: distribution('speechToActionMs'), speechToDispatch: distribution('speechToDispatchMs'),
+      stopToGate: distribution('stopToGateMs'), metrics }));
+    return;
+  }
+  if (req.method === 'GET' && urlPath === '/apps') {
+    if (!authOk(req, urlObj)) { send(401, JSON.stringify({ ok: false, error: 'unauthorized' })); return; }
+    const query = String(urlObj.searchParams.get('q') || '').slice(0, 120);
+    apps(query, urlObj.searchParams.get('all') === '1').then((result) => send(200, JSON.stringify(result)))
+      .catch((error) => send(500, JSON.stringify({ ok: false, error: String(error.message || error) })));
     return;
   }
   if (req.method === 'GET' && (urlPath === '/console' || urlPath === '/console/' || urlPath === '/cockpit' || urlPath === '/cockpit/')) {
@@ -1063,45 +1364,60 @@ const server = http.createServer((req, res) => {
     catch { send(404, '', 'application/javascript; charset=utf-8'); }
     return;
   }
-  if (req.method === 'GET' && urlPath === '/config/model') {
+  if (['/tasks', '/workflows', '/config/model', '/clock'].includes(urlPath)) {
     if (!authOk(req, urlObj)) { send(401, JSON.stringify({ ok: false, error: 'unauthorized' })); return; }
-    const dsh = config.dsh || {};
-    send(200, JSON.stringify({
-      ok: true,
-      resolved: dshSession.describeModel(),
-      config: {
-        modelMode: dsh.modelMode || 'follow',
-        provider: dsh.provider || 'magpie',
-        model: dsh.model || '',
-        reasoningEffort: dsh.reasoningEffort || 'high',
-      },
-    }));
-    return;
-  }
-  if (req.method === 'POST' && urlPath === '/config/model') {
-    if (!authOk(req, urlObj)) { send(401, JSON.stringify({ ok: false, error: 'unauthorized' })); return; }
-    readJsonBody(req).then((body) => {
-      const dsh = config.dsh || (config.dsh = {});
-      const mode = String(body.modelMode || '').toLowerCase() === 'custom' ? 'custom' : 'follow';
-      const clean = (value, max = 128) => String(value == null ? '' : value).trim().slice(0, max);
-      const provider = clean(body.provider, 64) || dsh.provider || 'magpie';
-      const model = clean(body.model, 160);
-      if (mode === 'custom' && !model) { send(400, JSON.stringify({ ok: false, error: 'CUSTOM_MODEL_REQUIRED' })); return; }
-      let effort = clean(body.reasoningEffort, 16) || dsh.reasoningEffort || 'high';
-      if (!['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(effort)) effort = 'high';
-      dsh.modelMode = mode;
-      dsh.provider = provider;
-      if (model) dsh.model = model;
-      dsh.reasoningEffort = effort;
-      try { fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2) + '\n', 'utf8'); }
-      catch (err) { send(500, JSON.stringify({ ok: false, error: 'SAVE_FAILED: ' + String(err.message || err) })); return; }
-      let stopped = false;
-      try { stopped = dshSession.reset(); } catch {}
-      const out = dshSession.describeModel();
-      send(200, JSON.stringify({ ok: true, stopped, resolved: out, config: {
-        modelMode: dsh.modelMode, provider: dsh.provider, model: dsh.model || '', reasoningEffort: dsh.reasoningEffort,
-      } }));
-    }).catch((err) => send(400, JSON.stringify({ ok: false, error: String(err.message || err) })));
+    const reply = body => send(200, JSON.stringify({ ok: true, ...body }));
+    try {
+      if (urlPath === '/clock') return reply({ now: Date.now() });
+      const post = req.method === 'POST';
+      const body = post ? await readJsonBody(req) : {};
+      if (urlPath === '/tasks') {
+        if (post && body.action === 'start') return reply(await callToolWithTelemetry('desktop_flow', {
+          plan: body.plan, background: true, taskId: body.taskId, takeover: body.takeover === true,
+        }));
+        if (post) return reply(controlTask(body));
+        const id = urlObj.searchParams.get('id');
+        return reply({ task: id ? tasks.status(id) : tasks.state, native: native.state });
+      }
+      if (urlPath === '/workflows') {
+        if (post && body.action === 'run') {
+          const item = workflows.items.find(w => w.id === body.id);
+          if (!item) throw Error('UNKNOWN_WORKFLOW');
+          return reply(await callToolWithTelemetry('desktop_flow', { workflow: item.name, background: true, takeover: body.takeover === true }));
+        }
+        if (post && tasks.active && ['record','observe','finish'].includes(body.action)) throw Error('DESKTOP_BUSY');
+        if (post && body.action === 'observe') await observeApplications();
+        else if (post && observation && ['finish','discard'].includes(body.action)) endObservation(body.action);
+        else if (post) workflows.change(body);
+        if (!post && urlObj.searchParams.get('names') === '1') return reply({ names: workflows.items.map(item => item.name) });
+        return reply({ observing: !!observation, readOnly: !!workflows.readOnly, draft: workflows.draft, items: workflows.items, recording: workflows.recording?.length ?? null });
+      }
+      const dsh = { ...config.dsh };
+      if (post) {
+        if (dshSession.isBusy()) throw Error('DSH_BUSY');
+        const mode = body.modelMode;
+        if (!['custom', 'voice', 'follow'].includes(mode)) throw Error('INVALID_MODE');
+        const model = String(body.model || '').trim().slice(0, 160);
+        const provider = String(body.provider || dsh.provider || 'magpie').trim().slice(0, 64);
+        const effort = String(body.reasoningEffort || (mode === 'voice' ? 'low' : 'high'));
+        if (!['off','minimal','low','medium','high','xhigh','max'].includes(effort)) throw Error('INVALID_EFFORT');
+        if (mode !== 'follow' && !model) throw Error('MODEL_REQUIRED');
+        dsh.modelMode = mode;
+        if (mode === 'voice') Object.assign(dsh, { voiceModel: model, voiceProvider: provider, voiceEffort: effort });
+        if (mode === 'custom') Object.assign(dsh, { model, provider, reasoningEffort: effort });
+        const disk = fs.existsSync(CONFIG_PATH) ? JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')) : {};
+        fs.writeFileSync(CONFIG_PATH + '.tmp', JSON.stringify({ ...disk, dsh }, null, 2) + '\n', 'utf8');
+        fs.renameSync(CONFIG_PATH + '.tmp', CONFIG_PATH);
+        config.dsh = dsh;
+        dshSession.reset();
+        dshSession.prewarm();
+      }
+      return reply({ resolved: await dshSession.describeModel(), config: {
+        modelMode: dsh.modelMode || 'follow', provider: dsh.provider || 'magpie', model: dsh.model || '',
+        reasoningEffort: dsh.reasoningEffort || 'high', voiceProvider: dsh.voiceProvider || dsh.provider || 'magpie',
+        voiceModel: dsh.voiceModel || 'wb2api/cn:deepseek-v4.1-flash', voiceEffort: dsh.voiceEffort || 'low',
+      } });
+    } catch (err) { send(400, JSON.stringify({ ok: false, error: err.message })); }
     return;
   }
   if (req.method === 'GET' && urlPath === '/console/state') {
@@ -1113,12 +1429,15 @@ const server = http.createServer((req, res) => {
     const monToken = encodeURIComponent(config.token || '');
     send(200, JSON.stringify({
       ...st,
-      busy: dshSession.isBusy(),
+      busy: dshSession.isBusy() || !!tasks.active,
+      desktopTask: tasks.state, native: native.state, draftId: workflows.draft?.id, observing: !!observation, recording: workflows.recording?.length ?? null,
+      latestMetric: taskTelemetry.findLast(m => m.speechToActionMs != null) || taskTelemetry.at(-1),
+      probe: { lastProbeAt: st.probeAt, recovering: st.recovering, recoveryAttempt: st.recoveryAttempt },
       monitor_url: '/monitor.jpg?token=' + monToken,
       agent: {
         ok: true, workspace: WORKSPACE, shell: !!config.allowShell,
         helper: psDaemon ? 'persistent' : 'off', flow: 'skydive-pc',
-        tools: TOOLS.length, mossTools: MOSS_TOOLS.map(t => t.name),
+        tools: TOOLS.length, mossTools: MOSS_TOOLS.map(t => t.name), desktopTools: MOSS_TOOLS.filter(t => t.name.startsWith('desktop_')).map(t => t.name), harness: 'optional-dsh',
       },
     }));
     return;
@@ -1172,8 +1491,9 @@ const server = http.createServer((req, res) => {
       send(401, JSON.stringify({ ok: false, error: 'unauthorized' }));
       return;
     }
+    const taskId = tasks.active?.state.taskId;
     const stopped = stopDshAgent();
-    send(200, JSON.stringify({ ok: true, stopped }));
+    send(200, JSON.stringify({ ok: true, stopped, taskId }));
     return;
   }
   if (req.method !== 'POST' || (urlPath !== '/mcp' && urlPath !== '/agent-mcp' && urlPath !== '/')) {
@@ -1186,8 +1506,9 @@ const server = http.createServer((req, res) => {
     return;
   }
   let body = '';
+  req.setEncoding('utf8');
   req.on('data', (chunk) => {
-    body += chunk.toString('utf8');
+    body += chunk;
     if (body.length > 2 * 1024 * 1024) {
       try { req.destroy(); } catch {}
     }
@@ -1222,6 +1543,11 @@ const server = http.createServer((req, res) => {
       }
       if (method === 'tools/call') {
         const name = String(params.name || '');
+        const session = req.headers['x-moss-dsh-session'];
+        if (isAgentMcp && session && !dshSession.acceptsTool(session)) {
+          send(200, rpcError(id, -32002, 'DSH_SESSION_INACTIVE'));
+          return;
+        }
         const registry = isAgentMcp ? TOOLS : MOSS_TOOLS;
         const tool = registry.find((t) => t.name === name);
         if (!tool) {
@@ -1256,7 +1582,7 @@ const server = http.createServer((req, res) => {
           ] }));
           return;
         }
-        const output = await callTool(name, params.arguments || {});
+        const output = await callToolWithTelemetry(name, params.arguments || {}, params._meta?.timing, !!(isAgentMcp && session));
         const text = typeof output === 'string' ? output : JSON.stringify(output);
         send(200, rpcResult(id, { content: [{ type: 'text', text }] }));
         return;
@@ -1281,6 +1607,7 @@ server.listen(config.port, config.host, () => {
   for (const ip of ips) console.log(`  http://${ip}:${config.port}/mcp`);
   console.log(`  （本机测试）http://127.0.0.1:${config.port}/mcp`);
   console.log(`[moss-pc] token=${config.token ? '已设置' : '空'}`);
+  apps().catch(() => {});
   const warmStart = Date.now();
   daemonRequest({ Action: 'screeninfo' }, 8000).then((r) => {
     if (r && r.ok) console.log(`[moss-pc] persistent helper ready in ${Date.now() - warmStart}ms`);

@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private AssetServer server;
+    private ApkUpdateManager appUpdates;
     private boolean pageReady = false;
     private boolean resumed = false;
     private String pendingStartConfig = null;
@@ -117,6 +118,9 @@ public class MainActivity extends Activity {
             s.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
             web.addJavascriptInterface(new Bridge(), "MLS");
+            appUpdates = new ApkUpdateManager(this, new ApkUpdateManager.Listener() {
+                @Override public void onEvent(org.json.JSONObject event) { deliverBackground(event.toString()); }
+            });
 
             web.setWebViewClient(new WebViewClient() {
                 @Override
@@ -313,6 +317,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        if (appUpdates != null) appUpdates.onResume();
         ui.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -345,6 +350,18 @@ public class MainActivity extends Activity {
         public String state() {
             return SessionBus.stateName();
         }
+
+        @JavascriptInterface
+        public String appVersion() { return appUpdates == null ? "" : appUpdates.versionName(); }
+
+        @JavascriptInterface
+        public void checkAppUpdate() { if (appUpdates != null) appUpdates.check(); }
+
+        @JavascriptInterface
+        public void downloadAppUpdate(final String url) { if (appUpdates != null) appUpdates.download(url); }
+
+        @JavascriptInterface
+        public void cancelAppUpdate() { if (appUpdates != null) appUpdates.cancel(); }
 
         @JavascriptInterface
         public void start(final String configJson) {

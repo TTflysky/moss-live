@@ -1,6 +1,6 @@
 // Service Worker：只做壳的离线缓存，不碰 WebSocket 与实时音频。
 // 实时连接走 /rt，SW 直接放行，绝不代理或缓存。
-const CACHE = 'moss-live-shell-v1';
+const CACHE = 'moss-live-shell-v6';
 
 const SHELL = [
   '/',
@@ -11,6 +11,8 @@ const SHELL = [
   '/design/app.css',
   '/design/orb.js',
   '/js/app.js',
+  '/js/desktop-voice.js',
+  '/js/native-session.js',
   '/js/session.js',
   '/js/mic.js',
   '/js/mic-worklet.js',

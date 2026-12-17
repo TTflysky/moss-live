@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const url = process.argv[2] || 'https://192.168.0.200:8443/';
+const startClicks = Math.max(1, Math.min(6, Number(process.env.MOSS_SMOKE_START_CLICKS) || 1));
 const port = 9338;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const profile = await mkdtemp(join(tmpdir(), 'ml-final-'));
@@ -94,8 +95,42 @@ await sleep(1800);
 const before = await send('Page.captureScreenshot', { format: 'png' }, sid);
 if (before.result?.data) await writeFile('D:/DSH软件/moss-live/phone-idle.png', Buffer.from(before.result.data, 'base64'));
 
-await evalv(`document.getElementById('btn-start').click()`, sid);
+const narrowUi = await evalv(`(() => {
+  const button = document.getElementById('orb-visual-toggle');
+  button.click();
+  const visualChanged = button.getAttribute('aria-pressed') === 'true';
+  document.getElementById('btn-settings').click();
+  const sheet = document.getElementById('sheet');
+  const opened = sheet.dataset.open === 'true';
+  const sections = [...sheet.querySelectorAll('.settings-section')].length;
+  sheet.querySelector('.sheet-body').scrollTop = sheet.querySelector('.sheet-body').scrollHeight;
+  const scrollable = sheet.querySelector('.sheet-body').scrollHeight > sheet.querySelector('.sheet-body').clientHeight;
+  document.getElementById('sheet-close').click();
+  return JSON.stringify({visualChanged, opened, sections, scrollable, closed: sheet.dataset.open === 'false'});
+})()`, sid);
+console.log('settings interactions:', narrowUi);
+if (!JSON.parse(narrowUi).visualChanged || !JSON.parse(narrowUi).opened || !JSON.parse(narrowUi).scrollable || !JSON.parse(narrowUi).closed) throw new Error('mobile settings interaction failed');
+
+await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 2, mobile: true }, sid);
+const narrowViewport = await evalv(`JSON.stringify({viewport: innerWidth, overflowX: document.documentElement.scrollWidth > innerWidth})`, sid);
+console.log('narrow viewport:', narrowViewport);
+if (JSON.parse(narrowViewport).overflowX) throw new Error('horizontal overflow at narrow viewport');
+const narrowShot = await send('Page.captureScreenshot', { format: 'png' }, sid);
+if (narrowShot.result?.data) await writeFile('D:/DSH软件/moss-live/phone-320.png', Buffer.from(narrowShot.result.data, 'base64'));
+await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true }, sid);
+
+await evalv(`(() => {
+  window.__mossSocketStarts = 0;
+  const NativeWebSocket = window.WebSocket;
+  window.WebSocket = class extends NativeWebSocket {
+    constructor(...args) { super(...args); window.__mossSocketStarts += 1; }
+  };
+  for (let i = 0; i < ${startClicks}; i++) document.getElementById('btn-start').click();
+})()`, sid);
 await sleep(14000);
+const socketStarts = await evalv('window.__mossSocketStarts || 0', sid);
+console.log('rapid start clicks:', startClicks, 'websocket handshakes:', socketStarts);
+if (socketStarts !== 1) throw new Error('rapid start clicks opened duplicate realtime sessions');
 
 const snap = await evalv(`JSON.stringify({
   mode: document.querySelector('.stage')?.dataset.mode,

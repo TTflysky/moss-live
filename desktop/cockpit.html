@@ -25,7 +25,7 @@
       <div class="mini-card">
         <div class="mini-title"><span class="pulse-dot"></span>电脑端 Agent</div>
         <div class="mini-row"><span>MCP 桥</span><b id="side-mcp">—</b></div>
-        <div class="mini-row"><span>常驻会话</span><b>DSH SDK</b></div>
+        <div class="mini-row"><span>复杂任务</span><b>可选 Harness</b></div>
         <div class="mini-row"><span>手机端</span><b>MOSS-Live 1.1</b></div>
       </div>
       <div class="side-note">实时画面仅给用户监控，不进入 MOSS 模型。</div>
@@ -37,7 +37,7 @@
       <div class="top-title">
         <div class="eyebrow">MOSS × DSH · AGENT COCKPIT</div>
         <h1>PC 驾驶舱</h1>
-        <p>手机说话，DSH 常驻会话干活；你在这里看全过程、换模型、一键急停。</p>
+        <p>直连桌面工具负责快速、确定的操作，Harness 负责观察与复杂任务。这里可查看运行状态、模型和操作轨迹。</p>
       </div>
       <div class="top-actions">
         <div class="status-pill" id="status-pill"><span class="dot"></span><span id="status-text">连接中…</span></div>
@@ -66,6 +66,11 @@
         <div class="stat-label">连接与工具</div>
         <div class="stat-value"><span class="ok-mark">✓</span><span id="agent-main">在线</span></div>
         <div class="stat-sub" id="agent-sub">电脑工具 · 常驻 Helper</div>
+      </div>
+      <div class="stat-card probe-card">
+        <div class="stat-label">DSH 运行探针</div>
+        <div class="stat-value"><span class="state-dot" id="probe-dot"></span><span id="probe-main">等待探测</span></div>
+        <div class="stat-sub" id="probe-sub">未连接 DSH 时桌面直连仍可用</div>
       </div>
     </section>
 
@@ -107,6 +112,40 @@
             <div class="task-state" id="task-state">待命</div>
           </div>
           <div class="task-text" id="task-text">还没有收到 MOSS 下发的任务。<br><span class="muted">试着对手机说：打开电脑上的画图，画一只小猫并保存到桌面。</span></div>
+          <div class="flow-panel">
+            <div class="flow-summary" id="native-info"></div>
+            <div class="flow-summary" id="latency-info"></div>
+            <div class="flow-actions">
+              <button class="btn" id="flow-pause" hidden>暂停</button>
+              <button class="btn" id="flow-resume" hidden>继续</button>
+            </div>
+            <details id="flow-editor">
+              <summary>编排与修改步骤</summary>
+              <textarea rows="4" id="flow-plan" aria-label="逐行操作计划" placeholder="open 记事本&#10;ready 记事本&#10;done" spellcheck="false"></textarea>
+              <div class="flow-actions">
+                <button class="btn btn-primary" id="flow-start">执行新流程</button>
+                <button class="btn" id="flow-replace" hidden>替换剩余步骤</button>
+              </div>
+            </details>
+            <details id="workflow-editor">
+              <summary>学习与复用</summary>
+              <div class="flow-summary">学习指令会合并连续的直连步骤。学习应用会在 5 分钟内记录你切换到的可识别应用，每个应用只记一次。结束后审阅并命名。</div>
+              <div class="flow-actions">
+                <button class="btn" id="workflow-record">学习指令</button>
+                <button class="btn" id="workflow-observe">学习应用</button>
+                <button class="btn" id="workflow-finish" hidden>结束并审阅</button>
+                <button class="btn" id="workflow-discard" hidden>丢弃</button>
+              </div>
+              <select id="workflow-list" aria-label="选择工作流"></select>
+              <pre id="workflow-preview"></pre>
+              <input id="workflow-label" placeholder="给这组操作命名" maxlength="48" aria-label="工作流名称">
+              <div class="flow-actions">
+                <button class="btn btn-primary" id="workflow-save">保存</button>
+                <button class="btn btn-primary" id="workflow-run">执行</button>
+                <button class="btn btn-danger" id="workflow-delete">删除</button>
+              </div>
+            </details>
+          </div>
           <div class="reply-box">
             <div class="reply-label">DSH 最近回复</div>
             <div class="reply-text" id="reply-text">—</div>
@@ -119,7 +158,8 @@
             <span class="mode-badge" id="mode-badge">跟随当前会话</span>
           </div>
           <div class="seg" id="model-mode">
-            <button type="button" data-mode="follow" class="seg-btn active">跟随当前会话</button>
+            <button type="button" data-mode="follow" class="seg-btn active">跟随会话</button>
+            <button type="button" data-mode="voice" class="seg-btn">语音快模</button>
             <button type="button" data-mode="custom" class="seg-btn">单独配置</button>
           </div>
           <div class="model-current">
@@ -161,7 +201,8 @@
           <div class="kv"><span>本机健康检查</span><code id="k-health">http://127.0.0.1:8788/health</code></div>
           <div class="kv"><span>工作区</span><code id="k-workspace">—</code></div>
           <div class="kv"><span>电脑工具</span><code id="k-tools">—</code></div>
-          <div class="kv"><span>MOSS 工具</span><code id="k-moss-tools">ask_dsh_agent</code></div>
+          <div class="kv"><span>MOSS 工具</span><code id="k-moss-tools">desktop_quick · desktop_apps · desktop_open · desktop_flow · ask_dsh_agent</code></div>
+          <div class="kv"><span>恢复尝试</span><code id="k-recovery">等待探测</code></div>
           <div class="kv"><span>助手进程</span><code id="k-helper">—</code></div>
           <div class="kv"><span>当前 DSH 会话</span><code id="k-session">—</code></div>
         </section>

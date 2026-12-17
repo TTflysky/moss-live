@@ -55,7 +55,7 @@ final class SessionBus {
         String type = event.optString("type", "");
         if ("state".equals(type)) {
             stateName = event.optString("value", stateName);
-            running = !"idle".equals(stateName) && !"closed".equals(stateName);
+            running = "connecting".equals(stateName) || "live".equals(stateName) || "paused".equals(stateName);
         } else if ("attached".equals(type)) {
             sessionId = event.optString("sessionId", sessionId);
         }

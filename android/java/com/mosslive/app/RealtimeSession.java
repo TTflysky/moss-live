@@ -1098,6 +1098,9 @@ public class RealtimeSession {
         String statusLine = head == null || head.isEmpty() ? "" : head.split("\r\n")[0];
         if (!statusLine.contains("101")) {
             up.close();
+            if (statusLine.contains("429")) {
+                throw new IOException("上游请求频率受限（HTTP 429），请 " + retryAfterSeconds(head) + " 秒后再试");
+            }
             throw new IOException(statusLine.contains("403")
                     ? "密钥被拒，检查 assets/moss.json"
                     : "上游握手失败：" + statusLine);
@@ -1135,6 +1138,19 @@ public class RealtimeSession {
             if (state == 4) break;
         }
         return new String(buf.toByteArray(), "UTF-8");
+    }
+
+    private static int retryAfterSeconds(String head) {
+        if (head != null) {
+            for (String line : head.split("\r\n")) {
+                if (!line.toLowerCase(java.util.Locale.US).startsWith("retry-after:")) continue;
+                try {
+                    int seconds = Integer.parseInt(line.substring(line.indexOf(':') + 1).trim());
+                    return Math.max(2, Math.min(60, seconds));
+                } catch (NumberFormatException ignored) { }
+            }
+        }
+        return 5;
     }
 
     // ── 音频设备 ────────────────────────────────────────────
@@ -1802,7 +1818,11 @@ public class RealtimeSession {
                 listener.onEvent(o);
 
             } else if ("input.speech.started".equals(action) || "input.speech.stopped".equals(action)) {
-                emit("speech", "phase", action.endsWith("started") ? "started" : "stopped");
+                JSONObject speechEvent = new JSONObject();
+                speechEvent.put("type", "speech");
+                speechEvent.put("phase", action.endsWith("started") ? "started" : "stopped");
+                speechEvent.put("at", System.currentTimeMillis());
+                listener.onEvent(speechEvent);
 
             } else if ("input.transcript.updated".equals(action) || "input.transcript.done".equals(action)
                     || "input.transcript.revised".equals(action)) {
@@ -1822,6 +1842,8 @@ public class RealtimeSession {
                 JSONObject o = new JSONObject();
                 o.put("type", "transcript");
                 o.put("side", "user");
+                o.put("at", System.currentTimeMillis());
+                o.put("revised", action.endsWith(".revised"));
                 o.put("turn", d.optString("turn", "current"));
                 o.put("text", d.optString("text", ""));
                 o.put("done", action.endsWith(".done") || action.endsWith(".revised"));
@@ -1853,7 +1875,8 @@ public class RealtimeSession {
             } else if ("response.created".equals(action) || "response.audio.started".equals(action)) {
                 JSONObject o = new JSONObject();
                 o.put("type", "run");
-                o.put("kind", "started");
+                o.put("kind", action.endsWith("created") ? "created" : "started");
+                o.put("at", System.currentTimeMillis());
                 o.put("runId", d.optString("run_id", ""));
                 o.put("turnId", d.optString("turn_id", ""));
                 listener.onEvent(o);

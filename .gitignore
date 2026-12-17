@@ -2,6 +2,8 @@
 android/moss.json
 server/config.json
 desktop/config.json
+desktop/workflows.json
+desktop/DesktopWorker.exe
 *.keystore
 *.jks
 *.pem

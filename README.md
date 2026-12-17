@@ -1,20 +1,20 @@
 # moss-live · MOSS 实时语音 × DSH 电脑驾驶舱
 
-基于 **MOSS-Live-1.1** 的手机实时语音助手，加上一个由电脑端常驻 **DSH Agent 会话**执行任务的 AgentBridge。手机负责听、说、监控；PC 驾驶舱负责看全过程、切换模型、一键急停。
+基于 **MOSS-Live-1.1** 的手机实时语音助手与模块化 Windows 桌面执行层。明确的单步和固定流程由本机直接执行，复杂任务可交给 DSH Harness。手机负责听、说、监控；PC 驾驶舱负责查看状态、切换模型与急停。
 
 > 使用前请先阅读 [许可与使用授权](#许可与使用授权使用前必读)：**下载、提 PR、安装、运行、复制、修改、非商业分发直接允许；商业使用必须事先获得作者明确书面许可。**
 
 ```
 手机 MOSS-Live（语音 / 画面 / 急停）
-        │ ask_dsh_agent
+        │ desktop_quick / desktop_apps / desktop_open / desktop_flow / ask_dsh_agent
         ▼
-moss-pc-agent（电脑端 AgentBridge，:8788）
-        ▼ 常驻 SDK 会话（固定 sessionId，不是每次头启动子代理）
-DSH Agent（moss-dsh-sdk profile）
-        ▼ stdio MCP
-moss-pc-agent /agent-mcp（15 个电脑 GUI 工具）
+moss-pc-agent（通用电脑执行通道，:8788）
+        ├─ 本机直连：快捷指令 / 应用索引 / 打开 / 固定流程
+        └─ 可选 DSH Harness：ask_dsh_agent → 常驻 SDK 会话
+                         ▼ stdio MCP
+moss-pc-agent /agent-mcp（电脑 GUI 工具）
         ▼
-Windows 桌面：常驻 Helper + skydive-pc 流程引擎
+Windows 桌面：C# 原生服务 + 常驻 Helper + skydive-pc 流程引擎
 ```
 
 ## 许可与使用授权（使用前必读）
@@ -43,11 +43,14 @@ Windows 桌面：常驻 Helper + skydive-pc 流程引擎
 
 ## 核心特性
 
-- **常驻 DSH 会话**：`dsh-sdk-bridge.mjs` 启动一次 DSH SDK 运行时，后续所有 MOSS 任务复用同一个 `sessionId` 与上下文；急停只终止当前回合并释放鼠标，空闲时不会误杀会话。
-- **模型跟随当前 DSH 桌面会话**：默认 `dsh.modelMode = "follow"`，从当前桌面 DSH 会话日志读取 provider/model/reasoningEffort（当前实测为 `wb2api / cn:deepseek-v4.1-flash / high`），不再默认消耗 `raccoon/sn-minimax-m4`。也支持在驾驶舱里切换“单独配置”。
+- **桌面直连**支持 `desktop_quick` 快捷操作、`desktop_apps` 应用查询、`desktop_open` 启动和 `desktop_flow` 多步流程。复杂任务交给 `ask_dsh_agent`。手机可启用本地字幕分流和提前执行。
+- **任务与工作流**支持暂停、替换剩余步骤、调整 DSH 目标、屏幕标注和实体键鼠接管。在驾驶舱里学习常用指令或应用切换，审阅命名后可用语音复用。
+- **延迟诊断**按任务记录语音事件、首次派发和动作回执，提供 P50 与 P95。详见 [API](docs/api.md)。
+- **DSH 运行时恢复**：`dsh-sdk-bridge.mjs` 探测 DSH SDK 进程与初始化状态，异常时按指数退避重建；不重放中断任务。它只监测本机 DSH 运行时，不能监测或重启 Codex 会话或中转 API。
+- **模型跟随当前 DSH 桌面会话**：默认 `dsh.modelMode = "follow"`，从当前桌面 DSH 会话日志读取 provider/model/reasoningEffort（当前实测为 `wb2api / cn:deepseek-v4.1-flash / high`），不再默认消耗 `raccoon/sn-minimax-m4`。也可选择“单独配置”或独立保存模型和推理强度的“语音快模”。
 - **PC 驾驶舱**：`/cockpit`（`/console` 同步保留）采用手机端同款深绿黑底 + 石灰荧光主色 + 琥珀次色的设计变量；包含会话状态、当前模型、当前任务与耗时、实时电脑画面、事件轨迹、模型策略、连接信息和急停按钮。
 - **视觉反馈**：DSH 的 `pc_screenshot` 返回 1920×1080 JPEG 的 MCP image content，模型能真正看见自己操作的窗口；鼠标坐标与图片一致。
-- **手机端**：APK 已包含语音通话、声纹、手机无障碍工具、电脑模式（仅暴露 `ask_dsh_agent`）、实时画面监控（全屏、跟随手机方向旋转）、语音/按钮急停。
+- **手机端**：APK 已包含语音通话、声纹、手机无障碍工具、电脑模式（五个高层工具）、实时画面监控（全屏、跟随手机方向旋转）、语音/按钮急停。
 
 ## 一键安装（普通用户）
 
@@ -62,6 +65,7 @@ Windows 桌面：常驻 Helper + skydive-pc 流程引擎
 ```powershell
 # 1) 电脑端 Agent
 cd D:\DSH软件\moss-live\desktop
+powershell -ExecutionPolicy Bypass -File .\build-worker.ps1
 node moss-pc-agent.mjs
 
 # 2) 打开 PC 驾驶舱（浏览器独立窗口）

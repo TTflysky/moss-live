@@ -16,6 +16,7 @@ export function installNativeBridge() {
     if (evt.type === 'location') { window.__mlsOnLocation?.(evt); return; }
     if (evt.type === 'uriResult') { window.__mlsOnUriResult?.(evt); return; }
     if (evt.type === 'appResult') { window.__mlsOnAppResult?.(evt); return; }
+    if (evt.type === 'appUpdate') { window.__mlsOnAppUpdate?.(evt); return; }
     if (evt.type === 'permission') { window.__mlsOnPermission?.(evt); return; }
     if (ACTIVE) {
       ACTIVE.handle(evt);
@@ -78,11 +79,11 @@ export class NativeSession {
         on.configured?.({ kind: evt.kind, data: evt.data });
         break;
       case 'speech':
-        on.speech?.(evt.phase);
+        on.speech?.(evt.phase, evt.at);
         break;
       case 'transcript':
         if (evt.side === 'user') {
-          on.transcript?.({ side: 'user', turn: evt.turn, text: evt.text || '', done: !!evt.done });
+          on.transcript?.({ side: 'user', turn: evt.turn, at: evt.at, revised: !!evt.revised, text: evt.text || '', done: !!evt.done });
         } else {
           on.transcript?.({
             side: 'agent', runId: evt.runId, turnId: evt.turnId,
@@ -91,7 +92,7 @@ export class NativeSession {
         }
         break;
       case 'run':
-        on.run?.({ kind: evt.kind, runId: evt.runId, turnId: evt.turnId, status: evt.status, text: evt.text });
+        on.run?.({ kind: evt.kind, at: evt.at, runId: evt.runId, turnId: evt.turnId, status: evt.status, text: evt.text });
         break;
       case 'playhead':
         this.player.playedMS = evt.playedMS || 0;

@@ -109,7 +109,7 @@ namespace MossCockpit
             if (string.IsNullOrEmpty(Token(cfg))) return false;
             Dictionary<string, object> dsh = Dsh(cfg);
             object cmd = Get(dsh, "command");
-            return cmd != null && !string.IsNullOrEmpty(Convert.ToString(cmd));
+            return Equals(Get(dsh, "enabled"), false) || (cmd != null && !string.IsNullOrEmpty(Convert.ToString(cmd)));
         }
         public static string RandomToken()
         {
@@ -119,19 +119,31 @@ namespace MossCockpit
         public static void SaveFromForm(ConfigValues v)
         {
             Dictionary<string, object> cfg = new Dictionary<string, object>();
-            if (File.Exists(Paths.ConfigPath)) { try { cfg = Load() ?? new Dictionary<string, object>(); } catch { } }
-            cfg["host"] = "0.0.0.0"; cfg["port"] = v.Port; cfg["token"] = v.Token; cfg["workspace"] = v.Workspace;
+            if (File.Exists(Paths.ConfigPath)) {
+                cfg = Load();
+                if (cfg == null) throw new InvalidDataException("无法读取原配置，请先检查 config.json");
+            }
+            if (!cfg.ContainsKey("host")) cfg["host"] = "0.0.0.0";
+            cfg["port"] = v.Port; cfg["token"] = v.Token; cfg["workspace"] = v.Workspace;
             if (!cfg.ContainsKey("allowShell")) cfg["allowShell"] = false;
             if (!cfg.ContainsKey("ffmpegPath")) cfg["ffmpegPath"] = "";
             Dictionary<string, object> dsh = Dsh(cfg);
-            dsh["enabled"] = true; dsh["command"] = v.DshCommand; dsh["profile"] = v.Profile;
-            dsh["modelMode"] = v.Custom ? "custom" : "follow";
-            dsh["provider"] = v.Provider; dsh["model"] = v.Model; dsh["reasoningEffort"] = v.Effort;
-            dsh["maxTokens"] = 8192; dsh["cwd"] = v.Workspace; dsh["timeoutMs"] = 420000; dsh["approvalPolicy"] = "never";
+            dsh["enabled"] = v.DshCommand.Length > 0; dsh["command"] = v.DshCommand; dsh["profile"] = v.Profile;
+            dsh["modelMode"] = v.Voice ? "voice" : v.Custom ? "custom" : "follow";
+            dsh[v.Voice ? "voiceProvider" : "provider"] = v.Provider;
+            dsh[v.Voice ? "voiceModel" : "model"] = v.Model;
+            dsh[v.Voice ? "voiceEffort" : "reasoningEffort"] = v.Effort;
+            if (!dsh.ContainsKey("maxTokens")) dsh["maxTokens"] = 8192;
+            dsh["cwd"] = v.Workspace;
+            if (!dsh.ContainsKey("timeoutMs")) dsh["timeoutMs"] = 420000;
+            if (!dsh.ContainsKey("approvalPolicy")) dsh["approvalPolicy"] = "never";
             cfg["dsh"] = dsh;
             string json = ser.Serialize(cfg);
             Directory.CreateDirectory(Paths.AgentDir);
-            File.WriteAllText(Paths.ConfigPath, Pretty(json), new UTF8Encoding(false));
+            string temp = Paths.ConfigPath + ".tmp-" + Guid.NewGuid().ToString("N");
+            File.WriteAllText(temp, Pretty(json), new UTF8Encoding(false));
+            if (File.Exists(Paths.ConfigPath)) File.Replace(temp, Paths.ConfigPath, null);
+            else File.Move(temp, Paths.ConfigPath);
             Log.Write("config saved");
         }
         static string Pretty(string json)
@@ -161,7 +173,7 @@ namespace MossCockpit
     {
         public string Token, DshCommand, Profile, Provider, Model, Effort, Workspace;
         public int Port;
-        public bool Custom;
+        public bool Custom, Voice;
     }
 
     class SetupForm : Form
@@ -185,14 +197,14 @@ namespace MossCockpit
             gen.Click += delegate { txtToken.Text = ConfigStore.RandomToken(); };
             numPort = new NumericUpDown(); numPort.Minimum = 1024; numPort.Maximum = 65535; numPort.Value = ConfigStore.Port(existing); numPort.SetBounds(20, y, 140, 28); numPort.BackColor = Color.FromArgb(24, 32, 27); numPort.ForeColor = ForeColor; Controls.Add(numPort);
             AddLabel("端口", 174, y + 3, 120, 24, Color.FromArgb(165, 180, 168));
-            txtDsh = AddField("DSH 启动命令（dsh.cmd 完整路径）", ref y, DshValue(existing, "command", DefaultDsh()));
+            txtDsh = AddField("DSH 启动命令（留空仅使用桌面直连）", ref y, DshValue(existing, "command", DefaultDsh()));
             Button browse = new Button(); browse.Text = "浏览…"; browse.SetBounds(592, y - 31, 74, 25); browse.FlatStyle = FlatStyle.Flat; browse.BackColor = Color.FromArgb(35, 45, 38); browse.ForeColor = ForeColor; Controls.Add(browse);
             browse.Click += delegate { OpenFileDialog d = new OpenFileDialog(); d.Filter = "DSH 启动器 (*.cmd;*.exe)|*.cmd;*.exe|所有文件|*.*"; if (d.ShowDialog() == DialogResult.OK) txtDsh.Text = d.FileName; };
             txtProfile = AddField("DSH profile（推荐 moss-dsh-sdk）", ref y, DshValue(existing, "profile", "moss-dsh-sdk"));
             AddLabel("模型策略", 20, y + 3, 100, 24, Color.FromArgb(165, 180, 168));
-            cmbMode = new ComboBox(); cmbMode.DropDownStyle = ComboBoxStyle.DropDownList; cmbMode.Items.Add("跟随当前 DSH 桌面会话模型（推荐，不默认消耗 M4）"); cmbMode.Items.Add("单独配置 Provider / 模型 ID / 推理强度"); cmbMode.SetBounds(124, y, 420, 28); cmbMode.BackColor = Color.FromArgb(24, 32, 27); cmbMode.ForeColor = ForeColor; Controls.Add(cmbMode);
+            cmbMode = new ComboBox(); cmbMode.DropDownStyle = ComboBoxStyle.DropDownList; cmbMode.Items.Add("跟随当前 DSH 桌面会话模型（推荐，不默认消耗 M4）"); cmbMode.Items.Add("单独配置 Provider / 模型 ID / 推理强度"); cmbMode.Items.Add("语音快速模型（独立预热）"); cmbMode.SetBounds(124, y, 420, 28); cmbMode.BackColor = Color.FromArgb(24, 32, 27); cmbMode.ForeColor = ForeColor; Controls.Add(cmbMode);
             bool existingCustom = string.Equals(DshValue(existing, "modelMode", "follow"), "custom", StringComparison.OrdinalIgnoreCase);
-            cmbMode.SelectedIndex = existingCustom ? 1 : 0; y += 38;
+            cmbMode.SelectedIndex = DshValue(existing, "modelMode", "follow") == "voice" ? 2 : existingCustom ? 1 : 0; y += 38;
             txtProvider = AddField("SDK 网关 Provider（默认 magpie）", ref y, DshValue(existing, "provider", "magpie"));
             txtModel = AddField("模型 ID（单独配置时使用）", ref y, DshValue(existing, "model", "wb2api/cn:deepseek-v4.1-flash"));
             AddLabel("推理强度", 20, y + 3, 100, 24, Color.FromArgb(165, 180, 168));
@@ -208,8 +220,8 @@ namespace MossCockpit
             Button cancel = new Button(); cancel.Text = "取消"; cancel.SetBounds(350, 470, 94, 38); cancel.FlatStyle = FlatStyle.Flat; cancel.BackColor = Color.FromArgb(34, 43, 37); cancel.ForeColor = ForeColor; Controls.Add(cancel); cancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
             AcceptButton = ok; CancelButton = cancel;
             txtToken.MaxLength = 128; txtToken.UseSystemPasswordChar = false;
-            UpdateCustomEnabled();
-            cmbMode.SelectedIndexChanged += delegate { UpdateCustomEnabled(); };
+            UpdateCustomEnabled(existing);
+            cmbMode.SelectedIndexChanged += delegate { UpdateCustomEnabled(existing); };
         }
         string DefaultDsh()
         {
@@ -220,7 +232,10 @@ namespace MossCockpit
         static string DshValue(Dictionary<string, object> cfg, string key, string def)
         {
             if (cfg == null) return def;
-            Dictionary<string, object> d = ConfigStore.Dsh(cfg); object v; if (d.TryGetValue(key, out v) && v != null) { string s = Convert.ToString(v); if (s != "") return s; }
+            Dictionary<string, object> d = ConfigStore.Dsh(cfg);
+            object v;
+            if (key == "command" && d.TryGetValue("enabled", out v) && Equals(v, false)) return "";
+            if (d.TryGetValue(key, out v) && v != null && Convert.ToString(v) != "") return Convert.ToString(v);
             return def;
         }
         Label AddLabel(string text, int x, int y, int w, int h, Color color)
@@ -232,9 +247,13 @@ namespace MossCockpit
             AddLabel(label, 20, y, 560, 22, Color.FromArgb(178, 194, 180)); y += 25;
             TextBox tb = new TextBox(); tb.Text = value ?? ""; tb.SetBounds(20, y, 562, 28); tb.BackColor = Color.FromArgb(24, 32, 27); tb.ForeColor = Color.FromArgb(235, 242, 235); tb.BorderStyle = BorderStyle.FixedSingle; Controls.Add(tb); y += 42; return tb;
         }
-        void UpdateCustomEnabled()
+        void UpdateCustomEnabled(Dictionary<string, object> existing)
         {
-            bool custom = cmbMode.SelectedIndex == 1;
+            bool voice = cmbMode.SelectedIndex == 2;
+            bool custom = cmbMode.SelectedIndex > 0;
+            txtProvider.Text = DshValue(existing, voice ? "voiceProvider" : "provider", "magpie");
+            txtModel.Text = DshValue(existing, voice ? "voiceModel" : "model", "wb2api/cn:deepseek-v4.1-flash");
+            cmbEffort.SelectedItem = DshValue(existing, voice ? "voiceEffort" : "reasoningEffort", voice ? "low" : "high");
             txtProvider.Enabled = custom; txtModel.Enabled = custom; cmbEffort.Enabled = custom;
             lblCustomHint.Text = custom ? "单独配置模式：SDK 网关会使用上面填写的 Provider / 模型 ID / 推理强度；应用后下一次任务生效。" : "跟随模式：自动读取当前 DSH 桌面会话的模型与推理强度；下面三项仅作为回退/单独配置使用。";
         }
@@ -242,12 +261,12 @@ namespace MossCockpit
         {
             string token = txtToken.Text.Trim(); int port = (int)numPort.Value; string dsh = txtDsh.Text.Trim();
             if (token.Length < 8) { MessageBox.Show(this, "Token 至少 8 个字符（手机设置页需要填写同一个值）。", Program.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-            if (dsh.Length == 0) { MessageBox.Show(this, "请填写 DSH 启动命令（dsh.cmd 或可执行文件路径）。", Program.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+
             string prof = txtProfile.Text.Trim(); if (prof.Length == 0) prof = "moss-dsh-sdk";
             string ws = txtWorkspace.Text.Trim(); if (ws.Length == 0) ws = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "MossWorkspace");
             try { Directory.CreateDirectory(ws); } catch { }
-            Values = new ConfigValues { Token = token, Port = port, DshCommand = dsh, Profile = prof, Custom = cmbMode.SelectedIndex == 1, Provider = txtProvider.Text.Trim() == "" ? "magpie" : txtProvider.Text.Trim(), Model = txtModel.Text.Trim(), Effort = Convert.ToString(cmbEffort.SelectedItem), Workspace = ws };
-            if (Values.Custom && Values.Model.Length == 0) { MessageBox.Show(this, "单独配置模式需要填写模型 ID。", Program.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            Values = new ConfigValues { Token = token, Port = port, DshCommand = dsh, Profile = prof, Custom = cmbMode.SelectedIndex == 1, Voice = cmbMode.SelectedIndex == 2, Provider = txtProvider.Text.Trim() == "" ? "magpie" : txtProvider.Text.Trim(), Model = txtModel.Text.Trim(), Effort = Convert.ToString(cmbEffort.SelectedItem), Workspace = ws };
+            if ((Values.Custom || Values.Voice) && Values.Model.Length == 0) { MessageBox.Show(this, "单独配置模式需要填写模型 ID。", Program.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             try { ConfigStore.SaveFromForm(Values); DialogResult = DialogResult.OK; Close(); }
             catch (Exception ex) { MessageBox.Show(this, "保存配置失败：" + ex.Message, Program.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }

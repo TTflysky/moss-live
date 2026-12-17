@@ -19,9 +19,8 @@
 
 安装包已内置 **Node.js 24 运行时**（`runtime\node.exe`），目标电脑**不需要单独安装 Node.js 或 Python**（模型跟随解析器已改为纯 Node，利用 Node 24 内置 zstd）。
 
-运行前唯一需要的前置条件：
+仅使用桌面直连时，可将 DSH 启动命令留空。启用复杂任务时，需登录 DSH 并配置可用的模型网关。
 
-- **已安装并登录 DSH 桌面端**，且 DSH 本地模型网关可用（本机为 magpie：`http://127.0.0.1:3425/v1`）；
 - 推荐安装 Microsoft Edge 或 Google Chrome（用于独立应用窗口展示驾驶舱；没有时回退默认浏览器）。
 
 ## 2. 首次启动配置
@@ -34,7 +33,7 @@
 | 端口 | 默认 `8788`（如被占用可改，手机端 MCP 地址端口也要同步） |
 | DSH 启动命令 | `dsh.cmd` 或可执行文件完整路径；默认尝试 `D:\DSH客户端\resources\runtime\cli\bin\dsh.cmd`，可点「浏览…」选择 |
 | DSH profile | 默认 `moss-dsh-sdk`（安装器会尝试初始化） |
-| 模型策略 | **跟随当前 DSH 桌面会话模型**（默认，推荐）：自动读取当前桌面会话的 provider/model/推理强度，不再默认消耗 M4；或 **单独配置**：自己填 SDK 网关 Provider、模型 ID、推理强度 |
+| 模型策略 | 跟随当前 DSH 会话（默认）、语音快模或单独配置 |
 | 工作区目录 | 默认 `%USERPROFILE%\MossWorkspace`，自动创建；DSH 任务的工作目录 |
 
 保存后：
@@ -62,7 +61,7 @@
 
 ## 4. 手机端配置（配套 APK）
 
-1. 安装 `moss-live-v1.0.0.apk`（Release 附件，Android 12 实测；首次会引导权限/无障碍绑定）；
+1. 安装 `moss-live-v1.0.2.apk`（Release 附件，Android 12 实测；首次会引导权限/无障碍绑定）；
 2. 打开手机 App → 设置 → 电脑 MCP：
    - 地址：`http://<电脑局域网IP>:8788/mcp`（端口跟随电脑端配置；例如 `http://192.168.0.200:8788/mcp`）
    - Token：与 PC 首次配置里填写的 Token 完全一致
@@ -72,9 +71,10 @@
 
 ## 5. 模型配置说明
 
-- **跟随（默认）**：扫描 `%USERPROFILE%\.dsh\sessions` 中最近更新的交互式 DSH 桌面会话日志，读取其最后使用的 provider/model/reasoningEffort；SDK 通过本地 `magpie` 网关按 `wb2api/cn:deepseek-v4.1-flash` 形式调用。桌面端切换模型后，下一次任务自动生效。
+- **跟随（默认）**：扫描 `%USERPROFILE%\.dsh\sessions` 中最近更新的交互式 DSH 桌面会话日志，读取其最后使用的 provider/model/reasoningEffort；SDK 通过本地 `magpie` 网关按 `wb2api/cn:deepseek-v4.1-flash` 形式调用。切换后可在驾驶舱重新应用跟随策略。
   - 跟随需要 DSH 桌面端有打开的会话。若解析不到（例如对方只用过 CLI 没有桌面会话），会回退到单独配置里保存的模型（默认 `wb2api/cn:deepseek-v4.1-flash`）。
   - 支持的模型 ID 由本机 DSH 网关配置决定；可在 `%USERPROFILE%\.dsh\settings.yaml` 查看模型列表。
+- **语音快模**单独保存网关、模型和推理强度，默认使用低推理强度。
 - **单独配置**：在配置窗口或驾驶舱「模型策略 → 单独配置」中填 SDK 网关 Provider（默认 `magpie`）、模型 ID、推理强度（off/minimal/low/medium/high/xhigh/max）。保存/应用后重置空闲会话，下一次任务使用新模型。
 - 本版本默认不使用 `raccoon/sn-minimax-m4`，避免 M4 费用。
 

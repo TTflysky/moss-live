@@ -7,10 +7,16 @@
 - **实时对话**：`wss://api.mosi.cn/v1/realtime?model=moss-live-1.1`；支持边说边听、插话打断、`response.cancel`、`response.create`、上下文追加（`session.thinking.append` 等）。
 - **声纹**：本地 3D-Speaker CAM++ 中文 ONNX（192 维，fbank 80 维），阈值门控只回应我的声音；模型文件不进 Git（`android/assets/voiceprint/campplus_zh.onnx`）。
 - **手机无障碍工具**：`window.MLS.accessibilityStatus()`、`phone_ui_snapshot`、`phone_tap`、`phone_click_text`、`phone_type_text`、`phone_scroll`、`phone_back`、`phone_home`、`phone_flow`、`phone_open_app`、`phone_open_and_click`、`listApps`；由 `PhoneAccessibilityService.java` 读节点树/手势点击/向上导航。
-- **电脑模式**：`activeTools()` 在 pc 模式下只暴露 `ask_dsh_agent` + `switch_device` + `get_current_time`；由 `maybeAutoSwitchFromUserText` 按“手机/电脑”关键词切换设备。
+- **电脑模式**通过 `desktop_quick`、`desktop_apps`、`desktop_open`、`desktop_flow`、`ask_dsh_agent` 分流，并提供设备切换与时间查询。启用本地执行后，可用完整口令控制应用、滚动、缩放、标签页、暂停继续和已保存的工作流。
 - **用户监控**：顶栏「电脑画面」(`btn-monitor`) 打开全屏监控浮层；竖屏自动旋转横屏电脑图 90°、横屏正向；`/monitor.jpg` 只给用户看，不进入 MOSS 模型。
-- **急停**：顶栏红色「急停」(`btn-stop-agent`) 调电脑 `/agent/stop`；`maybeStopFromUserText` 识别停止/取消/别点/暂停等词并直接调用；1200ms 限流；toast 提示。
+- **急停**：顶栏红色「急停」(`btn-stop-agent`) 调电脑 `/agent/stop`；`maybeStopFromUserText` 识别停止、取消操作、别点了、我来接管等词并直接调用；1200ms 限流；toast 提示。
 - **设置**：内置工具开关、设备模式（auto/phone/pc）、电脑 MCP 地址/Token、实时画面参数、输出音量/语速、长期记忆、权限中心、MOSS 账户与充值入口。
+
+## 应用内更新
+
+设置页的“应用更新”会读取项目 Gitee 最新发行版中的 `moss-live-vX.Y.Z.apk`，比较当前版本并展示下载进度。下载完成后会打开 Android 系统安装器确认升级，现有应用数据会保留。若 Android 要求安装来源授权，允许 moss-live 安装未知应用后返回本应用，安装流程会继续。
+
+发布新版时，APK 文件名需要与 Manifest 的 `versionName` 一致，例如 `versionName="1.0.4"` 对应 `moss-live-v1.0.4.apk`。升级包须使用 `android/mosslive-debug.keystore` 中的同一签名密钥构建，并上传至 Gitee 最新发行版。用户仍需在 Android 系统安装器中确认升级。
 
 ## 无障碍重绑（保留 GKD）
 ```powershell

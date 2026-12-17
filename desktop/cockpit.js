@@ -54,6 +54,10 @@
   }
   function modelDisplay() {
     if (!modelInfo) return { main: '读取中…', provider: '—', meta: '读取当前 DSH 桌面会话模型…', mode: selectedMode };
+    if (selectedMode === 'voice') {
+      return { main: $('in-model').value, provider: $('in-provider').value, mode: 'voice',
+        meta: '预热独立语音会话 · 推理强度 ' + $('in-effort').value };
+    }
     if (selectedMode === 'custom') {
       const model = ($('in-model') && $('in-model').value.trim()) || (modelConfig && modelConfig.model) || modelInfo.sdkModel || '—';
       const provider = ($('in-provider') && $('in-provider').value.trim()) || (modelConfig && modelConfig.provider) || modelInfo.sdkProvider || '—';
@@ -80,7 +84,7 @@
   function paintModelCard() {
     const d = modelDisplay();
     const badge = $('mode-badge');
-    if (badge) { badge.textContent = d.mode === 'custom' ? '单独配置' : '跟随当前会话'; badge.classList.toggle('custom', d.mode === 'custom'); }
+    if (badge) { badge.textContent = d.mode === 'voice' ? '语音快模' : d.mode === 'custom' ? '单独配置' : '跟随当前会话'; badge.classList.toggle('custom', d.mode === 'custom'); }
     if ($('mc-model')) $('mc-model').textContent = d.main;
     if ($('mc-provider')) $('mc-provider').textContent = d.provider;
     if ($('mc-meta')) $('mc-meta').textContent = d.meta;
@@ -89,26 +93,14 @@
     const note = $('follow-note');
     if (note) {
       note.classList.toggle('warn', !!d.warn);
-      note.textContent = d.warn
+      note.textContent = d.mode === 'voice' ? '语音任务走独立模型，建议选择网关已支持的快速模型和较低推理强度。' : d.warn
         ? ('当前未能读取 DSH 桌面会话模型，已回退到 ' + modelInfo.sdkModel + '；请确认 DSH 桌面会话处于打开状态。')
         : (d.mode === 'custom'
           ? '单独指定 SDK 网关 Provider 与模型 ID；应用时会重置空闲的常驻会话，下一次 MOSS 任务使用新模型。'
-          : '自动跟随你在 DSH 桌面端当前会话里选择的模型与推理强度；桌面端换模型后，下一次任务自动生效。不再默认消耗 M4。');
+          : '自动跟随你在 DSH 桌面端当前会话里选择的模型与推理强度；切换桌面模型后，再次应用以更新常驻会话。');
     }
     document.querySelectorAll('#model-mode .seg-btn').forEach((btn) => btn.classList.toggle('active', btn.dataset.mode === selectedMode));
-    if ($('custom-form')) $('custom-form').hidden = selectedMode !== 'custom';
-  }
-
-  function applyModelConfigUI(cfg, resolved) {
-    modelConfig = cfg || modelConfig;
-    if (resolved) modelInfo = resolved;
-    if (modelConfig) {
-      if (!$('in-provider').value) $('in-provider').value = modelConfig.provider || 'magpie';
-      if (!$('in-model').value) $('in-model').value = modelConfig.model || '';
-      if (!$('in-effort').value) $('in-effort').value = modelConfig.reasoningEffort || 'high';
-      if ($('in-effort') && modelConfig.reasoningEffort) $('in-effort').value = modelConfig.reasoningEffort;
-    }
-    paintModelCard();
+    if ($('custom-form')) $('custom-form').hidden = selectedMode === 'follow';
   }
 
   async function loadModelConfig() {
@@ -118,11 +110,7 @@
       if (!data.ok) throw new Error(data.error || '读取失败');
       modelConfig = data.config;
       modelInfo = data.resolved;
-      selectedMode = data.config.modelMode === 'custom' ? 'custom' : 'follow';
-      $('in-provider').value = data.config.provider || 'magpie';
-      $('in-model').value = data.config.model || '';
-      $('in-effort').value = data.config.reasoningEffort || 'high';
-      paintModelCard();
+      selectMode(modelConfig.modelMode);
     } catch (err) {
       toast('读取模型配置失败：' + err.message, true);
     }
@@ -136,7 +124,7 @@
       model: ($('in-model').value || '').trim(),
       reasoningEffort: $('in-effort').value || 'high',
     };
-    if (selectedMode === 'custom' && !payload.model) { toast('单独配置需要填写模型 ID', true); return; }
+    if (selectedMode !== 'follow' && !payload.model) { toast('单独配置需要填写模型 ID', true); return; }
     btn.disabled = true;
     try {
       const r = await api('/config/model', { method: 'POST', body: JSON.stringify(payload) });
@@ -144,14 +132,10 @@
       if (!data.ok) throw new Error(data.error || '应用失败');
       modelConfig = data.config;
       modelInfo = data.resolved;
-      selectedMode = data.config.modelMode === 'custom' ? 'custom' : 'follow';
-      $('in-provider').value = data.config.provider || 'magpie';
-      $('in-model').value = data.config.model || '';
-      $('in-effort').value = data.config.reasoningEffort || 'high';
-      paintModelCard();
+      selectMode(modelConfig.modelMode);
       toast(selectedMode === 'follow'
         ? '已切回跟随当前会话：' + (modelInfo.upstreamProvider ? modelInfo.upstreamProvider + ' / ' : '') + (modelInfo.upstreamModel || modelInfo.sdkModel)
-        : '已单独配置模型：' + modelInfo.sdkModel);
+        : (selectedMode === 'voice' ? '语音快模已应用 · ' : '单独配置已应用 · ') + modelInfo.sdkModel);
       frozenElapsed = 0; lastState = null; poll();
     } catch (err) {
       toast('应用失败：' + err.message, true);
@@ -190,6 +174,13 @@
   }
 
   function renderElapsed(st) {
+    const task = st.desktopTask;
+    if (task) {
+      const elapsed = task.elapsedMs ?? Math.max(0, Date.now() - task.startedAt);
+      $('elapsed-main').textContent = fmtClock(elapsed / 1000);
+      $('elapsed-sub').textContent = task.finishedAt ? '总耗时 ' + elapsed + ' ms' : '开始于 ' + fmtTime(task.startedAt);
+      return;
+    }
     const running = st.status === 'running' || st.status === 'starting';
     if (running) {
       if (st.startedAt) runningStartedAt = st.startedAt;
@@ -218,14 +209,27 @@
     const pill = $('status-pill');
     pill.classList.toggle('running', status === 'running' || status === 'starting');
     pill.classList.toggle('error', status === 'error');
-    $('status-text').textContent = status === 'running' ? 'DSH 正在干活' : status === 'starting' ? 'DSH 启动中' : status === 'error' ? 'DSH 出错' : '在线 · 空闲';
+    $('status-text').textContent = status === 'running' ? 'Harness 正在执行' : status === 'starting' ? 'Harness 启动中' : status === 'recovering' ? 'Harness 自动恢复中' : status === 'error' ? 'Harness 异常' : '桌面工具在线';
     $('state-main').textContent = cn;
     const dot = $('state-dot'); dot.classList.toggle('running', status === 'running' || status === 'starting'); dot.classList.toggle('error', status === 'error');
     $('state-sub').textContent = st.sessionId ? ('会话 ' + shortSession(st.sessionId)) : '等待会话启动';
+    const probeDot = $('probe-dot');
+    const probeAt = Number(st.probeAt || st.probe && st.probe.lastProbeAt) || 0;
+    const recovering = !!(st.recovering || st.probe && st.probe.recovering);
+    probeDot.classList.toggle('running', recovering || status === 'running' || status === 'starting');
+    probeDot.classList.toggle('error', status === 'error' && !recovering);
+    $('probe-main').textContent = recovering ? '正在恢复' : status === 'error' ? '异常' : st.sessionId ? '运行正常' : '待命';
+    $('probe-sub').textContent = probeAt ? '最近探测 ' + fmtTime(probeAt) : '未连接 DSH 时桌面直连仍可用';
+    if ($('k-recovery')) $('k-recovery').textContent = recovering ? ('第 ' + (st.recoveryAttempt || st.probe && st.probe.recoveryAttempt || 1) + ' 次 · 自动重试中') : '监控运行中';
     $('task-state').textContent = taskCn;
     $('task-state').classList.toggle('running', status === 'running' || status === 'starting');
 
     $('task-text').textContent = st.task || '还没有收到 MOSS 下发的任务。\n试着对手机说：打开电脑上的画图，画一只小猫并保存到桌面。';
+    renderFlow(st);
+    showRecording(st.recording, st.observing);
+    if ($('workflow-editor').open && library && library.draft?.id !== st.draftId) {
+      loadLibrary().catch(err => toast(err.message, true));
+    }
     $('reply-text').textContent = st.lastText || '—';
     renderElapsed(st);
 
@@ -262,8 +266,10 @@
   }
 
   let pollBusy = false;
+  let pollTimer;
   async function poll() {
     if (pollBusy) return;
+    clearTimeout(pollTimer);
     pollBusy = true;
     try {
       const r = await api('/console/state');
@@ -271,7 +277,7 @@
       renderState(st);
     } catch {}
     pollBusy = false;
-    setTimeout(poll, 550);
+    pollTimer = setTimeout(poll, 550);
   }
 
   /* 实时画面：预加载下一帧再替换，避免闪烁 */
@@ -311,18 +317,116 @@
   async function stopAgent() {
     const btn = $('btn-stop');
     btn.disabled = true;
+    const stopSent = Date.now();
     try {
       const r = await api('/agent/stop', { method: 'POST', body: '{}' });
       const data = await r.json();
       if (!data.ok) throw new Error(data.error || '停止失败');
-      toast(data.stopped ? '已急停：DSH 当前任务已终止，鼠标已释放' : '当前没有运行中的 DSH 任务');
+      if (data.stopped && data.taskId) request('/telemetry', { taskId: data.taskId, stopSent }).catch(() => {});
+      toast(data.stopped ? '已请求急停，等待当前操作返回' : '当前没有运行中的电脑任务');
       poll();
     } catch (err) {
       toast('急停失败：' + err.message, true);
     } finally { btn.disabled = false; }
   }
 
+  function selectMode(mode) {
+    if (!modelConfig) return;
+    selectedMode = mode;
+    const voice = mode === 'voice';
+    $('in-provider').value = voice ? modelConfig.voiceProvider : modelConfig.provider;
+    $('in-model').value = voice ? modelConfig.voiceModel : modelConfig.model;
+    $('in-effort').value = voice ? modelConfig.voiceEffort : modelConfig.reasoningEffort;
+    paintModelCard();
+  }
+
+  function renderFlow({ desktopTask: task, native, latestMetric, task: objective }) {
+    const labels = { running: '执行中', pausing: '等待步骤结束', paused: '已暂停', completed: '已完成',
+      stopped: '已停止', stopping: '停止中', failed: '执行失败' };
+    const harness = task?.tool === 'ask_dsh_agent';
+    const flow = harness || ['desktop_flow','pc_flow'].includes(task?.tool);
+    const paused = flow && task.status === 'paused';
+    $('flow-pause').hidden = !flow || task.status !== 'running';
+    $('flow-resume').hidden = $('flow-replace').hidden = !paused;
+    $('flow-start').hidden = !!task && !task.finishedAt;
+    $('flow-replace').textContent = harness ? '替换任务目标' : '替换剩余步骤';
+    $('flow-plan').placeholder = harness && paused ? '填写更新后的完整目标，继续后重新观察桌面并规划' : 'open 记事本\nready 记事本\ndone';
+    $('native-info').textContent = native?.ready ? '原生服务在线 · ' + (native.uia ? 'UIA 事件监听' : '条件轮询') + ' · 前台 PID ' + (native.pid || '—') : 'PowerShell 执行通道';
+    const ms = latestMetric?.speechToActionMs;
+    $('latency-info').textContent = Number.isFinite(ms) ? '语音结束至首动作回执约 ' + Math.round(ms) + ' ms' + (Number.isFinite(latestMetric.syncErrorMs) ? ' · 校时半程 ' + latestMetric.syncErrorMs + ' ms' : '') : '';
+    if (!task) return;
+    $('task-state').textContent = labels[task.status];
+    $('task-state').classList.toggle('running', !task.finishedAt);
+    $('task-text').textContent = [harness ? objective || 'DSH' : task.tool,
+      task.total > 0 && (task.step + '/' + task.total), task.op,
+      harness && task.completedTools && ('已完成 ' + task.completedTools + ' 次工具调用'),
+      task.firstActionMs != null && ('首次动作回执 ' + task.firstActionMs + ' ms'), task.reason].filter(Boolean).join(' · ');
+  }
+
+  function showRecording(count, observing) {
+    $('workflow-observe').hidden = count != null || !!library?.readOnly || !lastState?.native?.ready;
+    $('workflow-record').hidden = count != null || !!library?.readOnly;
+    $('workflow-finish').hidden = $('workflow-discard').hidden = count == null;
+    $('workflow-finish').textContent = (observing ? '结束应用学习 · ' : '结束并审阅 · ') + count + ' 步';
+  }
+  let library;
+  function preview() {
+    const id = $('workflow-list').value;
+    const draft = !!library.draft && library.draft.id === id;
+    const item = draft ? library.draft : library.items.find(w => w.id === id);
+    $('workflow-preview').textContent = library.readOnly ? '工作流文件读取失败，已暂停写入。请检查 workflows.json。' : item?.plan || '暂无可复用的流程';
+    $('workflow-label').hidden = $('workflow-save').hidden = !draft;
+    $('workflow-run').hidden = $('workflow-delete').hidden = draft || !item;
+  }
+  async function request(path, body) {
+    const response = await api(path, body ? { method: 'POST', body: JSON.stringify(body) } : {});
+    const data = await response.json();
+    if (!data.ok) throw Error(data.error);
+    return data;
+  }
+  let libraryRequest = 0;
+  async function loadLibrary() {
+    const requestId = ++libraryRequest;
+    const data = await request('/workflows');
+    if (requestId !== libraryRequest) return;
+    const select = $('workflow-list');
+    const newDraft = data.draft && data.draft.id !== library?.draft?.id;
+    const selected = newDraft ? data.draft.id : select.value;
+    library = data;
+    showRecording(library.recording, library.observing);
+    select.replaceChildren();
+    if (library.draft) select.add(new Option('最近一次操作 · 待审阅', library.draft.id));
+    for (const item of library.items) select.add(new Option(item.name, item.id));
+    if (Array.from(select.options).some(option => option.value === selected)) select.value = selected;
+    preview();
+  }
   function bind() {
+    $('workflow-editor').ontoggle = () => {
+      if ($('workflow-editor').open) loadLibrary().catch(err => toast(err.message, true));
+    };
+    $('workflow-list').onchange = preview;
+    for (const action of ['start','pause','replace','resume']) {
+      $('flow-' + action).onclick = async () => {
+        const task = lastState?.desktopTask;
+        try {
+          await request('/tasks', { action, taskId: action === 'start' ? undefined : task?.taskId,
+            revision: task?.revision,
+            [action === 'replace' && task?.tool === 'ask_dsh_agent' ? 'objective' : 'plan']: $('flow-plan').value });
+          if (action === 'replace') toast('已替换，点击继续后执行');
+          if (action === 'start' || action === 'replace') $('flow-plan').value = '';
+        } catch (err) { toast(err.message, true); }
+      };
+    }
+    for (const action of ['save','run','delete','record','observe','finish','discard']) {
+      $('workflow-' + action).onclick = async () => {
+        try {
+          await request('/workflows', { action, id: $('workflow-list').value, name: $('workflow-label').value });
+          $('workflow-label').value = '';
+          await loadLibrary();
+          toast({ save: '已保存', run: '已提交流程', delete: '已删除', record: '已开始学习指令', observe: '请切换到要记住的应用，再回来结束学习', finish: '请审阅操作步骤', discard: '已丢弃' }[action]);
+        } catch (err) { toast(err.message, true); }
+      };
+    }
     $('btn-stop').addEventListener('click', stopAgent);
     const doRefresh = () => { screenRequestId++; screenBusy = false; clearTimeout(screenTimer); refreshScreenNow(); toast('正在刷新电脑实时画面…'); };
     $('btn-refresh').addEventListener('click', doRefresh);
@@ -336,12 +440,11 @@
     });
     document.querySelectorAll('#model-mode .seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectedMode = btn.dataset.mode === 'custom' ? 'custom' : 'follow';
-        paintModelCard();
+        selectMode(btn.dataset.mode);
       });
     });
     $('btn-apply-model').addEventListener('click', applyModel);
-    ['in-model', 'in-provider', 'in-effort'].forEach((id) => $(id).addEventListener('input', () => { if (selectedMode === 'custom') paintModelCard(); }));
+    ['in-model', 'in-provider', 'in-effort'].forEach((id) => $(id).addEventListener('input', () => { if (selectedMode !== 'follow') paintModelCard(); }));
     document.querySelectorAll('.copy-btn').forEach((btn) => btn.addEventListener('click', async () => {
       const target = btn.dataset.copy === 'mcp' ? $('k-mcp').textContent : '';
       try { await navigator.clipboard.writeText(target); toast('已复制：' + target); }

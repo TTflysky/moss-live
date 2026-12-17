@@ -27,42 +27,8 @@
   vertical-align: 1px;
 }
 
-/* 手机上留出刘海与底部横条：装成 PWA 后是独立窗口，没有浏览器 UI 撑着 */
-@supports (padding: env(safe-area-inset-top)) {
-  @media (max-width: 1080px) {
-    .stage {
-      padding-top: calc(var(--space-4) + env(safe-area-inset-top));
-      padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
-    }
-    .dock { padding-bottom: env(safe-area-inset-bottom); }
-  }
-}
-
-/* 手机：字幕区按屏高比例给，别写死像素，否则大屏手机只露一条 */
-@media (max-width: 620px) {
-  .app {
-    grid-template-rows: minmax(0, 1fr) minmax(0, 42vh);
-  }
-  .orb-wrap { padding: var(--space-1) 0; }
-  .orb-hud { max-width: min(320px, 100%); }
-  .dock { gap: var(--space-1); }
-  .dock .btn { height: 44px; padding: 0 var(--space-3); font-size: var(--text-xs); }
-  .dock .btn-icon { width: 44px; padding: 0; }
-  .metrics { gap: 0; margin-top: var(--space-1); font-size: 10px; padding: 0; }
-  .metrics span { padding: 0 var(--space-2); }
-  .metrics span:first-child { padding-left: 0; }
-  .metrics span:last-child { padding-right: 0; }
-  .metrics .device { max-width: 26vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .brand-sub { font-size: 10px; }
-  .panel-head { padding: var(--space-3) var(--space-4); }
-  .panel {
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-  .stream { padding: var(--space-4) var(--space-4) var(--space-5); gap: var(--space-3); }
-  .msg-body { font-size: var(--text-sm); padding: var(--space-3); }
-  .msg-head { font-size: 11px; }
-}
+/* Phone breakpoints live in design/app.css so base and runtime rules cannot fight. */
+@media (max-width: 620px) { .metrics { row-gap: 3px; } .metrics .device { max-width: 40vw; } }
 
 /* 声纹识别设置 */
 .vp-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -201,6 +167,7 @@
   font-size: var(--text-sm);
   color: var(--color-muted);
 }
+.check-line input { accent-color: var(--color-primary); }
 .delegation-list { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
 .delegation-item {
   padding: var(--space-2) var(--space-3);
@@ -398,3 +365,16 @@
 
 .btn-stop { color: #ffb4b4 !important; border-color: rgba(255, 120, 120, .35) !important; }
 
+
+.monitor-view { position: relative; }
+.monitor-head, .monitor-hint, .monitor-task { background: #101810; border-color: #273326; }
+.monitor-task { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; color: #d1fa72; font-size: 13px; }
+#monitor-pause[hidden] { display: none; }
+#monitor-dot { position: absolute; pointer-events: none; width: 28px; height: 28px; transform: translate(-50%, -50%); border: 2px solid #d5ff51; border-radius: 50%; background: #c4ff4833; box-shadow: 0 0 0 4px #131c1166; }
+
+.app-update-field[hidden] { display: none !important; }
+.update-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+#app-update-progress { display: block; width: 100%; height: 7px; margin-top: var(--space-3); accent-color: var(--color-primary); border: 0; border-radius: 99px; overflow: hidden; }
+#app-update-progress::-webkit-progress-bar { background: var(--color-line); border-radius: 99px; }
+#app-update-progress::-webkit-progress-value { background: var(--color-primary); border-radius: 99px; transition: width .18s linear; }
+#app-update-progress::-moz-progress-bar { background: var(--color-primary); border-radius: 99px; }
