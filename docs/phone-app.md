@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File .\android\build-apk.ps1
 powershell -ExecutionPolicy Bypass -File .\android\install-apk.ps1
 ```
 - 依赖：JDK 17、Android SDK（build-tools 35、platform android-34）、`android/moss.json`（本机密钥，模板见 `moss.example.json`）。
-- 构建脚本：复制源码到 staging → javac → d8 → 打包资源 → zipalign + 签名 → verify；产物 `dist/moss-live-v1.0.0.apk`（约 31.6 MB，本地产物不进 Git）。
+- 构建脚本：复制源码到 staging → javac → d8 → 打包资源 → zipalign + 签名 → verify；当前发布产物 `dist/moss-live-v1.0.4.apk`（约 31.6 MB，本地产物不进 Git）。
 - 大文件不进 Git：`android/assets/voiceprint/campplus_zh.onnx`（约 27 MB）、`android/libs/arm64-v8a/libonnxruntime.so`（约 17 MB）；从备份或发布附件补入。
 - 签名 keystore 不进 Git；安装脚本会自动处理华为安装器的“继续安装”弹窗。
 
