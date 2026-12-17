@@ -1,0 +1,102 @@
+/* moss-live 设计稿补丁：运行时状态、指标条与移动端安全区 */
+
+.icon { stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+[hidden] { display: none !important; }
+
+/* 指标条：三段分隔，不换行、不抢声环焦点 */
+.metrics {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 0;
+  min-height: 20px;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.metrics span {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+}
+.metrics span + span::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--color-line);
+  transform: translateY(-50%);
+}
+.metrics b { color: var(--color-text); font-weight: 500; }
+
+/* 设置抽屉里的演示稿没有被实际 APP 使用的额外状态，保持与正式页面一致 */
+@media (max-width: 1080px) {
+  .stage { padding: var(--space-5) var(--space-5) var(--space-4); }
+}
+
+/* 手机：留出顶部状态区与底部横条，控制坞压缩成悬浮胶囊 */
+@media (max-width: 620px) {
+  .app { grid-template-rows: minmax(0, 1fr) minmax(220px, 40vh); }
+
+  .stage {
+    padding: 54px var(--space-4) var(--space-3);
+  }
+
+  .topbar { gap: var(--space-2); }
+  .brand { gap: var(--space-2); }
+  .brand-mark { width: 34px; height: 34px; border-radius: 11px; font-size: 12px; }
+  .brand-name { font-size: var(--text-sm); }
+  .brand-sub { max-width: 132px; font-size: 10px; }
+  .chip { height: 30px; padding: 0 var(--space-3); font-size: 11px; }
+  .topbar-actions { gap: var(--space-1); }
+
+  .orb-wrap { padding: var(--space-1) 0; }
+  .orb-wrap::before { width: min(78%, 300px); }
+  .orb-hud { max-width: min(300px, 100%); }
+  .orb-state { font-size: 10px; letter-spacing: 0.14em; }
+  .orb-title { font-size: var(--text-xl); }
+  .orb-hint { font-size: var(--text-xs); max-width: 16em; }
+
+  .dock { gap: var(--space-1); padding: var(--space-1); }
+  .dock .btn { height: 44px; padding: 0 var(--space-3); font-size: var(--text-xs); }
+  .dock .btn-icon { width: 44px; padding: 0; }
+
+  .metrics { justify-content: space-between; margin-top: var(--space-1); font-size: 10px; padding: 0; }
+  .metrics span { padding: 0 var(--space-2); }
+  .metrics span:first-child { padding-left: 0; }
+  .metrics span:last-child { padding-right: 0; }
+
+  .panel {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom: 34px;
+    box-shadow: var(--shadow-md);
+  }
+  .panel-head { padding: var(--space-3) var(--space-4); }
+  .stream { padding: var(--space-4) var(--space-4) var(--space-5); gap: var(--space-3); }
+  .msg-body { font-size: var(--text-sm); padding: var(--space-3); }
+  .msg-head { font-size: 11px; }
+
+  .sheet {
+    width: 100%;
+    border-radius: 0;
+    border-left: 0;
+    padding-top: 54px;
+    padding-bottom: 34px;
+  }
+  .sheet-head { padding: var(--space-3) var(--space-4); }
+  .sheet-body { padding: var(--space-4); gap: var(--space-4); }
+  .sheet-foot { padding: var(--space-3) var(--space-4); }
+  .sheet-foot .btn { min-height: 44px; }
+
+  .toast { bottom: calc(34px + var(--space-3)); }
+}

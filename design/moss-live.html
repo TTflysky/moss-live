@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实时对话 · moss-live</title>
+<meta name="dsh-design" content="app">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+
+<!-- 图标：统一线性 1.75 描边，24 网格 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="ic-mic" viewBox="0 0 24 24"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3Z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="ic-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+    <symbol id="ic-hangup" viewBox="0 0 24 24"><path d="M3 10.5c5-3.5 13-3.5 18 0v3.2a1.4 1.4 0 0 1-1.9 1.3l-2.9-1a1.4 1.4 0 0 1-.9-1.3v-1.3a11 11 0 0 0-6.6 0v1.3a1.4 1.4 0 0 1-.9 1.3l-2.9 1A1.4 1.4 0 0 1 3 13.7Z"/></symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.6 6.3M20 5v6h-6"/></symbol>
+    <symbol id="ic-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="ic-camera" viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3v12H4Z"/><circle cx="12" cy="13" r="3.2"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+
+  <!-- 舞台 -->
+  <main class="stage">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">ML</div>
+        <div>
+          <div class="brand-name">moss-live</div>
+          <div class="brand-sub">moss-live-1.1 · 实时语音</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="chip" data-state="live"><span class="chip-dot"></span>已连接 · 03:42</span>
+        <button class="btn btn-ghost btn-icon" aria-label="对话设置" aria-controls="sheet" aria-expanded="false">
+          <svg class="icon"><use href="#ic-sliders"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="orb-wrap">
+      <div class="orb-hud">
+        <canvas class="orb-canvas" data-orb-state="speaking" role="img" aria-label="语音活动声环"></canvas>
+        <div class="orb-center">
+          <div class="orb-state">speaking</div>
+          <div class="orb-title" data-tone="agent">正在回答</div>
+          <div class="orb-hint">直接开口就能打断我</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dock" role="group" aria-label="通话控制">
+      <button class="btn btn-primary" id="btn-mute" aria-pressed="true" title="麦克风已开">
+        <svg class="icon"><use href="#ic-mic"/></svg>
+        <span>麦克风已开</span>
+      </button>
+      <button class="btn" id="btn-video" aria-pressed="false" title="打开画面">
+        <svg class="icon"><use href="#ic-camera"/></svg>
+        <span>画面</span>
+      </button>
+      <button class="btn btn-icon" id="btn-new" aria-label="新建会话" title="新建会话">
+        <svg class="icon"><use href="#ic-refresh"/></svg>
+      </button>
+      <button class="btn btn-danger btn-icon" id="btn-hangup" aria-label="结束通话" title="结束通话">
+        <svg class="icon"><use href="#ic-hangup"/></svg>
+      </button>
+    </div>
+
+    <div class="metrics">
+      <span>上行 <b>16 kHz</b></span>
+      <span>下行 <b>48 kHz</b></span>
+      <span>回执 <b>正常</b></span>
+    </div>
+  </main>
+
+  <!-- 会话 -->
+  <aside class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">实时字幕</div>
+        <div class="panel-meta">3 轮 · 24 条事件</div>
+      </div>
+      <span class="tag">PCM 48k</span>
+    </div>
+
+    <div class="stream">
+      <div class="msg" data-role="user">
+        <div class="msg-head"><span class="msg-who">你</span><span class="msg-time">14:08</span></div>
+        <div class="msg-body">帮我讲一下这个实时接口大概怎么接，最短的那种。</div>
+      </div>
+
+      <div class="msg" data-role="agent" data-status="interrupted">
+        <div class="msg-head"><span class="msg-who">moss-live</span><span class="msg-time">14:08</span><span class="tag">已打断</span></div>
+        <div class="msg-body">最短的路径其实就三步：服务端拿 Bearer 建 WebSocket，连上后先发 attach_session，拿到 session_attached 再开麦推 16k 的 PCM。</div>
+      </div>
+
+      <div class="msg" data-role="user">
+        <div class="msg-head"><span class="msg-who">你</span><span class="msg-time">14:09</span></div>
+        <div class="msg-body">等等，浏览器不能带 Authorization 头吧？</div>
+      </div>
+
+      <div class="msg" data-role="agent" data-status="streaming">
+        <div class="msg-head"><span class="msg-who">moss-live</span><span class="msg-time">14:09</span><span class="tag">说话中</span></div>
+        <div class="msg-body">对，原生 WebSocket 设不了自定义请求头，所以密钥只能留在服务端。常见做法是本地起一个很小的代理：浏览器连你的 ws，代理再用 Bearer 连 api.mosi.cn，把二进制帧原样转发过去。</div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- 设置抽屉 -->
+<div class="scrim" data-open="false"></div>
+<section class="sheet" data-open="false" role="dialog" aria-label="对话设置" aria-modal="true">
+  <div class="sheet-head">
+    <div class="sheet-title">对话设置</div>
+    <button class="btn btn-ghost btn-icon" aria-label="关闭"><svg class="icon"><use href="#ic-close"/></svg></button>
+  </div>
+  <div class="sheet-body">
+    <div class="field">
+      <div class="field-label">助手人设</div>
+      <textarea class="textarea">你是 moss-live 的语音助手，说话简短口语化，回答控制在两句话以内。</textarea>
+      <div class="field-hint">最多 8000 字；写清说话风格比写职责更有效。</div>
+    </div>
+    <div class="field">
+      <div class="field-label">回复语言</div>
+      <select class="select">
+        <option>自动跟随用户</option>
+        <option selected>中文</option>
+        <option>English</option>
+        <option>日本語</option>
+      </select>
+    </div>
+    <div class="field">
+      <div class="field-label">接话积极度</div>
+      <div class="seg">
+        <button aria-pressed="false">谨慎</button>
+        <button aria-pressed="true">标准</button>
+        <button aria-pressed="false">积极</button>
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-label">音色</div>
+      <select class="select">
+        <option selected>暖暖 · 女声</option>
+        <option>沐沐 · 男声</option>
+        <option>会话默认</option>
+      </select>
+    </div>
+    <div class="field">
+      <div class="field-label">待机时间</div>
+      <input class="input" type="number" value="10" min="5" max="60">
+      <div class="field-hint">无交互多少秒后进入待机；说话即可唤醒。</div>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn btn-ghost">恢复默认</button>
+    <button class="btn btn-primary">保存并应用</button>
+  </div>
+</section>
+
+<script type="module">
+  import { createOrb } from './orb.js';
+  const orb = createOrb(document.querySelector('.orb-canvas'));
+  orb.setState('speaking');
+  orb.start();
+
+  // demo 用的假语音包络：一段话里忽高忽低，听起来像在讲话
+  let t = 0;
+  setInterval(() => {
+    t += 0.06;
+    const env = Math.max(0, 0.55 + Math.sin(t * 2.3) * 0.3 + Math.sin(t * 5.7) * 0.16 + Math.random() * 0.12);
+    orb.setLevel(env);
+  }, 60);
+
+  const sheet = document.querySelector('.sheet');
+  const scrim = document.querySelector('.scrim');
+  const opener = document.querySelector('[aria-controls="sheet"]');
+  opener.addEventListener('click', () => {
+    const open = sheet.dataset.open !== 'true';
+    sheet.dataset.open = String(open);
+    scrim.dataset.open = String(open);
+    opener.setAttribute('aria-expanded', String(open));
+  });
+  scrim.addEventListener('click', () => opener.click());
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "screens": {
+    "moss-live.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    }
+  },
+  "devices": [
+    "1280x800",
+    "390x844"
+  ],
+  "format": "dsh-design-studio/page-settings@1"
+}

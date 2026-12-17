@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOSS · PC 驾驶舱</title>
+<link rel="stylesheet" href="/cockpit.css">
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-orb"><span></span></div>
+      <div class="brand-text"><strong>MOSS</strong><span>PC 驾驶舱</span></div>
+    </div>
+    <nav class="nav" aria-label="驾驶舱导航">
+      <a href="#overview" class="nav-item active" data-sec="overview"><i class="ico ico-grid"></i><span>总览</span></a>
+      <a href="#screen" class="nav-item" data-sec="screen"><i class="ico ico-eye"></i><span>实时画面</span></a>
+      <a href="#trace" class="nav-item" data-sec="trace"><i class="ico ico-pulse"></i><span>会话轨迹</span></a>
+      <a href="#model" class="nav-item" data-sec="model"><i class="ico ico-chip"></i><span>模型配置</span></a>
+      <a href="#links" class="nav-item" data-sec="links"><i class="ico ico-link"></i><span>连接信息</span></a>
+    </nav>
+    <div class="side-foot">
+      <div class="mini-card">
+        <div class="mini-title"><span class="pulse-dot"></span>电脑端 Agent</div>
+        <div class="mini-row"><span>MCP 桥</span><b id="side-mcp">—</b></div>
+        <div class="mini-row"><span>常驻会话</span><b>DSH SDK</b></div>
+        <div class="mini-row"><span>手机端</span><b>MOSS-Live 1.1</b></div>
+      </div>
+      <div class="side-note">实时画面仅给用户监控，不进入 MOSS 模型。</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar" id="overview">
+      <div class="top-title">
+        <div class="eyebrow">MOSS × DSH · AGENT COCKPIT</div>
+        <h1>PC 驾驶舱</h1>
+        <p>手机说话，DSH 常驻会话干活；你在这里看全过程、换模型、一键急停。</p>
+      </div>
+      <div class="top-actions">
+        <div class="status-pill" id="status-pill"><span class="dot"></span><span id="status-text">连接中…</span></div>
+        <button class="btn btn-ghost" id="btn-refresh" type="button">刷新画面</button>
+        <button class="btn btn-danger" id="btn-stop" type="button"><span class="stop-ic"></span>立即急停</button>
+      </div>
+    </header>
+
+    <section class="stats" aria-label="运行概况">
+      <div class="stat-card">
+        <div class="stat-label">DSH 会话状态</div>
+        <div class="stat-value"><span class="state-dot" id="state-dot"></span><span id="state-main">空闲</span></div>
+        <div class="stat-sub mono" id="state-sub">等待会话启动</div>
+      </div>
+      <div class="stat-card accent">
+        <div class="stat-label">当前使用模型</div>
+        <div class="stat-value model-name" id="model-main">读取中…</div>
+        <div class="stat-sub" id="model-sub">跟随当前 DSH 会话</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">当前任务耗时</div>
+        <div class="stat-value mono" id="elapsed-main">00:00</div>
+        <div class="stat-sub" id="elapsed-sub">还没有收到 MOSS 任务</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">连接与工具</div>
+        <div class="stat-value"><span class="ok-mark">✓</span><span id="agent-main">在线</span></div>
+        <div class="stat-sub" id="agent-sub">电脑工具 · 常驻 Helper</div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <div class="col col-left">
+        <section class="card screen-card" id="screen">
+          <div class="card-head">
+            <div class="card-title"><i class="ico ico-eye"></i>实时画面<span class="live-tag"><span class="live-dot"></span>LIVE</span></div>
+            <div class="card-tools"><span class="hint" id="screen-hint">正在连接电脑画面…</span><button class="icon-btn" id="btn-refresh-2" title="刷新画面" type="button">↻</button></div>
+          </div>
+          <div class="screen-wrap">
+            <img id="screen-img" alt="电脑实时画面" draggable="false">
+            <div class="screen-empty" id="screen-empty">正在等待第一帧电脑画面…</div>
+            <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+            <div class="screen-bar"><span id="screen-res">—</span><span>仅用户可见 · 不进入 MOSS 模型</span></div>
+          </div>
+        </section>
+
+        <section class="card trace-card" id="trace">
+          <div class="card-head">
+            <div class="card-title"><i class="ico ico-pulse"></i>会话轨迹<span class="count-chip" id="trace-count">0</span></div>
+            <div class="filters" id="trace-filters">
+              <button class="chip active" data-filter="all" type="button">全部</button>
+              <button class="chip" data-filter="tool" type="button">工具</button>
+              <button class="chip" data-filter="thinking" type="button">思考</button>
+              <button class="chip" data-filter="assistant" type="button">回复</button>
+            </div>
+          </div>
+          <div class="trace-list" id="trace-list" role="log" aria-live="polite">
+            <div class="empty-state">等待 DSH 会话事件…</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="col col-right">
+        <section class="card task-card">
+          <div class="card-head">
+            <div class="card-title"><i class="ico ico-voice"></i>当前任务</div>
+            <div class="task-state" id="task-state">待命</div>
+          </div>
+          <div class="task-text" id="task-text">还没有收到 MOSS 下发的任务。<br><span class="muted">试着对手机说：打开电脑上的画图，画一只小猫并保存到桌面。</span></div>
+          <div class="reply-box">
+            <div class="reply-label">DSH 最近回复</div>
+            <div class="reply-text" id="reply-text">—</div>
+          </div>
+        </section>
+
+        <section class="card model-card" id="model">
+          <div class="card-head">
+            <div class="card-title"><i class="ico ico-chip"></i>模型策略</div>
+            <span class="mode-badge" id="mode-badge">跟随当前会话</span>
+          </div>
+          <div class="seg" id="model-mode">
+            <button type="button" data-mode="follow" class="seg-btn active">跟随当前会话</button>
+            <button type="button" data-mode="custom" class="seg-btn">单独配置</button>
+          </div>
+          <div class="model-current">
+            <div class="model-orb"><span></span></div>
+            <div class="model-current-text">
+              <div class="model-line"><b id="mc-model">—</b><span class="provider-tag" id="mc-provider">—</span></div>
+              <div class="model-meta" id="mc-meta">正在读取当前 DSH 桌面会话模型…</div>
+            </div>
+          </div>
+          <div class="follow-note" id="follow-note">自动跟随你在 DSH 桌面端当前会话里选择的模型与推理强度；桌面端换模型后，下一次任务自动生效。不再默认消耗 M4。</div>
+          <form class="custom-form" id="custom-form" hidden>
+            <label>SDK 网关 Provider
+              <input id="in-provider" type="text" autocomplete="off" placeholder="magpie">
+            </label>
+            <label>模型 ID
+              <input id="in-model" type="text" autocomplete="off" placeholder="wb2api/cn:deepseek-v4.1-flash">
+            </label>
+            <label>推理强度
+              <select id="in-effort">
+                <option value="off">off · 关闭思考</option>
+                <option value="minimal">minimal</option>
+                <option value="low">low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="xhigh">xhigh</option>
+                <option value="max">max</option>
+              </select>
+            </label>
+          </form>
+          <div class="model-actions">
+            <button class="btn btn-primary" id="btn-apply-model" type="button">应用模型设置</button>
+            <span class="apply-hint" id="apply-hint">应用后会重置当前空闲会话，下次任务使用新模型</span>
+          </div>
+        </section>
+
+        <section class="card links-card" id="links">
+          <div class="card-head"><div class="card-title"><i class="ico ico-link"></i>连接信息</div></div>
+          <div class="kv"><span>手机端 MCP（局域网）</span><code id="k-mcp">—</code><button class="copy-btn" data-copy="mcp" type="button">复制</button></div>
+          <div class="kv"><span>本机健康检查</span><code id="k-health">http://127.0.0.1:8788/health</code></div>
+          <div class="kv"><span>工作区</span><code id="k-workspace">—</code></div>
+          <div class="kv"><span>电脑工具</span><code id="k-tools">—</code></div>
+          <div class="kv"><span>MOSS 工具</span><code id="k-moss-tools">ask_dsh_agent</code></div>
+          <div class="kv"><span>助手进程</span><code id="k-helper">—</code></div>
+          <div class="kv"><span>当前 DSH 会话</span><code id="k-session">—</code></div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="footer">MOSS-Live × DSH AgentBridge · 常驻 SDK 会话 · 本地驾驶舱只监听你的电脑与手机端</footer>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/cockpit.js"></script>
+</body>
+</html>
