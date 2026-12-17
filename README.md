@@ -40,7 +40,7 @@ Windows 桌面：常驻 Helper + skydive-pc 流程引擎
 
 ## 一键安装（普通用户）
 
-1. 在 Gitee Releases 下载 **`MOSS-Cockpit-Setup.exe`**（约 24.5 MB，自带 Node 运行时，无需 Python/Node）；
+1. 在 Gitee Releases 下载 **`MOSS-Cockpit-Setup.exe`**（约 24.5 MB，自带 Node 运行时，无需 Python/Node）：<https://gitee.com/tang-changxu/moss-live/releases/tag/v1.0.0>；
 2. 双击安装 → 自动在桌面创建 **MOSS 驾驶舱** 图标并尝试初始化 DSH profile；
 3. 双击桌面图标 → 首次配置 Token / DSH 启动命令 / 模型策略 → 自动后台启动 Agent 并用应用窗口打开驾驶舱；
 4. 手机安装 APK（Release 附件），设置页电脑 MCP 填 `http://<电脑局域网IP>:8788/mcp` + 同一 Token；
