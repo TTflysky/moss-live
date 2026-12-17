@@ -66,7 +66,7 @@ try {
   if ($NoPrompt) {
     if (-not $NoLaunch) { Start-Process -FilePath $exe -WorkingDirectory $installDir }
   } else {
-    $msg = "MOSS 驾驶舱安装完成！`n`n安装位置：$installDir`n桌面已创建「MOSS 驾驶舱」快捷方式。`n`n使用许可：本软件源代码可见、保留所有权利。安装、运行或分发前须先获得作者 @tang-changxu 的明确书面许可；详见安装目录 LICENSE 与 THIRD_PARTY_NOTICES.md。`n`n首次启动会弹出配置窗口，请填写 Token、DSH 启动命令与模型策略。`n`n是否现在启动？"
+    $msg = "MOSS 驾驶舱安装完成！`n`n安装位置：$installDir`n桌面已创建「MOSS 驾驶舱」快捷方式。`n`n使用许可：下载、安装、运行、复制、修改和非商业分发可直接使用；商业使用必须事先获得作者 @tang-changxu 明确的书面许可。详见安装目录 LICENSE 与 THIRD_PARTY_NOTICES.md。`n`n首次启动会弹出配置窗口，请填写 Token、DSH 启动命令与模型策略。`n`n是否现在启动？"
     if (-not $profileOk -and (Test-Path -LiteralPath $sdkPatch)) { $msg += "`n`n提示：DSH profile 初始化未成功，可打开日志查看：$logPath" }
     $ans = [System.Windows.Forms.MessageBox]::Show($msg, 'MOSS 驾驶舱', [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Information)
     if ($ans -eq [System.Windows.Forms.DialogResult]::Yes) { Start-Process -FilePath $exe -WorkingDirectory $installDir }

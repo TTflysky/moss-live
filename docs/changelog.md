@@ -44,9 +44,9 @@
 
 ## 2026-12-17（后续补充：许可）
 
-- 新增根目录 [LICENSE](../LICENSE)：MOSS-Live / MOSS 驾驶舱源代码可见许可协议（非开源，保留所有权利；浏览/为阅读而克隆之外的使用，包括安装、运行、修改、分发、商用、内部部署等，须事先联系作者 @tang-changxu 并取得明确书面许可；提交申请/未回复/已读不构成许可）。
+- 新增根目录 [LICENSE](../LICENSE)：**非商业自由使用；商业使用须事先获得作者 @tang-changxu 明确的书面许可**。下载、提 PR/Issue、安装、运行、复制、修改、非商业分发均直接允许（保留版权声明、LICENSE、第三方声明并说明修改）；销售、收费服务、SaaS、企业内部生产经营、商业项目交付、捆绑分发等商业使用须先获书面授权；提交申请/未回复/已读不构成商用许可。
 - 新增 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)：列明 dsh-skydive fork、DSH、MOSS 平台、Node.js、7-Zip、ONNX Runtime、CAM++ 声纹模型等第三方权利归属。
-- README、docs 索引、PC 安装使用文档顶部增加许可提示；Gitee 仓库可见性已由作者改为公开，Release v1.0.0 三个附件保留。
+- README、docs 索引、PC 安装使用文档顶部增加许可提示；Gitee 仓库已由作者改为公开，Release v1.0.0 附件已更新为包含 LICENSE/第三方声明及提示的新安装包。
 
 ## 已知待办
 - 用默认跟随模型 `wb2api/cn:deepseek-v4.1-flash` 复跑完整画猫冒烟（此前该模型在画图界面探索较慢，未完成；链路本身已通过简单任务验证）。

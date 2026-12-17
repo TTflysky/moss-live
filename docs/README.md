@@ -1,6 +1,6 @@
 # 开发资料索引
 
-> **使用前请先读根目录 [LICENSE](../LICENSE)：本仓库为源代码可见，使用须事先获得作者 @tang-changxu 明确书面许可；第三方组件见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。**
+> **使用前请先读根目录 [LICENSE](../LICENSE)：下载、提 PR、安装、运行、复制、修改、非商业分发直接允许；商业使用必须事先获得作者 @tang-changxu 明确书面许可。** 第三方组件见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
 
 本目录是 moss-live 当前维护的开发文档；手机 App 侧功能与构建参考见 [phone-app.md](phone-app.md)。
 
