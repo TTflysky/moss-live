@@ -1,6 +1,8 @@
 # PC 安装版：MOSS 驾驶舱（Windows）
 
-`MOSS-Cockpit-Setup.exe` 是给普通用户的 Windows 一键安装包：安装后桌面出现 **MOSS 驾驶舱** 图标，双击即可启动电脑端 Agent 并直接打开 PC 驾驶舱窗口，不需要手动开命令行。
+> **使用许可提示（必读）**：本软件是“源代码可见、保留所有权利”的作品，不是开源软件。安装、运行、部署、复制、修改、分发或商用前，须先通过 Gitee 仓库联系作者 **@tang-changxu** 说明用途并取得明确的书面许可；仅浏览/阅读无需申请。详见仓库根目录 [LICENSE](../LICENSE) 与 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。下载安装包或提交申请本身不构成授权。
+
+`MOSS-Cockpit-Setup.exe` 是给已获作者授权的用户的 Windows 一键安装包：安装后桌面出现 **MOSS 驾驶舱** 图标，双击即可启动电脑端 Agent 并直接打开 PC 驾驶舱窗口，不需要手动开命令行。
 
 ## 1. 下载与安装
 
