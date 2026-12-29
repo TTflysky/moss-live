@@ -1,5 +1,15 @@
 # 更新记录
 
+## [v1.1.7](https://github.com/TTflysky/moss-live/releases/tag/v1.1.7)　2026-12-29
+
+[在 Gitee 下载](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.7)　·　[在 GitHub 下载](https://github.com/TTflysky/moss-live/releases/tag/v1.1.7)
+
+- 打开设置、切换音色和返回时减少重复排版。声球保留全部细线，连续掉帧时自动调节绘制精度。长对话中，滚回去看字幕时不再被新消息拉到底部。
+- 视频预览上直接显示「切到前置」或「切到后置」。点「转为语音」关掉镜头继续说话，点「挂断」结束整通对话。
+- 开视频时减少重复配置和预览开销。视频不可用时优先保留语音，整通连接断开后可点「重连语音」。重新连接不会自动开启相机。
+
+Android 7.0 起，适用于 arm64-v8a。签名沿用上一版，未新增权限。已在模拟器和本地网关验证，尚未在 Mate 30 真机上验证。
+
 ## [v1.1.6](https://github.com/TTflysky/moss-live/releases/tag/v1.1.6)　2026-12-29
 
 [在 Gitee 下载](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.6)　·　[在 GitHub 下载](https://github.com/TTflysky/moss-live/releases/tag/v1.1.6)
