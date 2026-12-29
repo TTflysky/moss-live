@@ -1,0 +1,20 @@
+{
+  "tag_name": "v1.1.6",
+  "draft": false,
+  "prerelease": false,
+  "body": "## 本次更新\n\n- 玻璃弧光随背景和声球映色，保留原来的布局和手势。\n- 轻点、切换和返回有了水滴声，通话中静音。可在「设置 → 音色与语速」关闭。\n- 发行接口暂时不可用时，改从官方仓库读取更新清单。",
+  "assets": [
+    {
+      "name": "moss-live-v1.1.6.apk",
+      "size": 33839677,
+      "digest": "sha256:ea3e3f8ca7b9c3e178916ea73231db0c90cdac167f2333367631026d2a4dc7ab",
+      "browser_download_url": "https://gitee.com/tang-changxu/moss-live/releases/download/v1.1.6/moss-live-v1.1.6.apk"
+    },
+    {
+      "name": "moss-live-v1.1.6.apk",
+      "size": 33839677,
+      "digest": "sha256:ea3e3f8ca7b9c3e178916ea73231db0c90cdac167f2333367631026d2a4dc7ab",
+      "browser_download_url": "https://github.com/TTflysky/moss-live/releases/download/v1.1.6/moss-live-v1.1.6.apk"
+    }
+  ]
+}
