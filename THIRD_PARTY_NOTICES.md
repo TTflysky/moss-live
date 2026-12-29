@@ -2,7 +2,7 @@
 
 Moss Live 是个人开发的客户端。语音模型、项目依赖和第三方名称分别归其权利人所有。作者的[个人使用许可](LICENSE)只覆盖其有权许可的部分。使用第三方组件不表示相应项目或服务方为本客户端背书。
 
-## 1.1.5 Android 软件包
+## 1.1.6 Android 软件包
 
 | 组件 | 用途与来源 | 随附许可 |
 | --- | --- | --- |
@@ -15,6 +15,10 @@ Moss Live 是个人开发的客户端。语音模型、项目依赖和第三方�
 构建时使用 [esbuild](https://github.com/evanw/esbuild) 进行前端打包。构建程序本身不随客户端分发。演示取自本项目运行界面，使用预设字幕与系统字体，不含真实用户数据。
 
 新版应用图标使用 Prompt Pop 生成的独立图稿，并针对各平台进行了裁切和尺寸适配。演示素材均来自本应用。
+
+界面使用作者自制的 [Liquid Glass](https://github.com/TTflysky/liquid-glass) 柔光材质。© 2026 TTflysky / tang-changxu。该组件的许可请见 [Liquid Glass 许可](licenses/Liquid-Glass-LICENSE.txt)。
+
+交互提示音由 OpenAI Sound 为本项目生成，经剪辑、淡入淡出和音量调整后随应用提供。未使用其他操作系统的提示音文件。
 
 ## 历史版本
 

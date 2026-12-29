@@ -1,14 +1,14 @@
 # 第一次使用 Moss Live
 
-[回到首页](README.md)　·　[发行页 · Gitee](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.5)　·　[发行页 · GitHub](https://github.com/TTflysky/moss-live/releases/tag/v1.1.5)
+[回到首页](README.md)　·　[发行页 · Gitee](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.6)　·　[发行页 · GitHub](https://github.com/TTflysky/moss-live/releases/tag/v1.1.6)
 
 准备一台 Android 7.0 或更高版本的 64 位 ARM 手机、一副可选的耳机和你自己的 MOSS 开放平台账号。客户端供个人非商业使用，语音服务按账号规则计费。首次开口前请确认模型访问权限、额度和资费。
 
 ## 1　安装到手机
 
-从 [Gitee 下载 APK](https://gitee.com/tang-changxu/moss-live/releases/download/v1.1.5/moss-live-v1.1.5.apk) 或 [GitHub 下载 APK](https://github.com/TTflysky/moss-live/releases/download/v1.1.5/moss-live-v1.1.5.apk)。如果在电脑上下载，请把原文件传到手机，再用文件管理器打开。
+从 [Gitee 下载 APK](https://gitee.com/tang-changxu/moss-live/releases/download/v1.1.6/moss-live-v1.1.6.apk) 或 [GitHub 下载 APK](https://github.com/TTflysky/moss-live/releases/download/v1.1.6/moss-live-v1.1.6.apk)。如果在电脑上下载，请把原文件传到手机，再用文件管理器打开。
 
-- 核对文件名 **moss-live-v1.1.5.apk**。发行页里的 Source code、ZIP 和 tar.gz 是公开资料，不能安装到手机。
+- 核对文件名 **moss-live-v1.1.6.apk**。发行页里的 Source code、ZIP 和 tar.gz 是公开资料，不能安装到手机。
 - 如果 Android 提示此来源没有安装权限，先确认下载站点、文件名和校验值。确认可信后，仅为本次使用的浏览器或文件管理器按系统提示放行，完成后可关闭许可。
 - 已安装旧版的用户优先选择覆盖安装。请先保留需要的资料，卸载或清除数据会丢失本机设置与记录。新版不含共享密钥，升级后如显示「未配置」请填入个人密钥。
 - 本版已移除电脑控制、手机控制和屏幕共享。使用语音对话无需开启辅助功能，无需连接桌面服务。如果旧版曾获特殊权限，可在系统设置里检查并收回。
@@ -18,11 +18,11 @@
 在 Windows 下载目录打开 PowerShell，运行下列命令。也可以在其他系统中使用可信的 SHA-256 校验工具。校验值不区分大小写，任一位不符就请停止安装并从发行页重新下载。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\moss-live-v1.1.5.apk
+Get-FileHash -Algorithm SHA256 -LiteralPath .\moss-live-v1.1.6.apk
 ```
 
 ```text
-4825f04ceb3a0ccae49d3b0e27079759e7c3384e32508705bc39adbb2de9add0
+ea3e3f8ca7b9c3e178916ea73231db0c90cdac167f2333367631026d2a4dc7ab
 ```
 
 ## 2　连接你自己的语音服务
@@ -62,6 +62,12 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\moss-live-v1.1.5.apk
 
 [查看选择镜头的界面](media/camera.png)
 
+### 触控与显示
+
+玻璃弧光会随控件周围的背景变化。进入「设置 → 音色与语速 → 交互音效」，可以试听开启时的水滴声或关闭音效。点「完成」保存。Android 静音、振动、通话和录入声纹时不会播放提示音。
+
+按住视频或通话按钮，可以看到亮斑随手指小幅移动。手指滑开时亮斑会消失。开启系统的减少动态效果后，支持该设置的 WebView 会改用静态反馈。提高对比度或降低透明度时，玻璃面板会换成实色背景。
+
 ## 4　决定哪些内容可以留下
 
 | 项目 | 初始状态 | 如何管理 |
@@ -75,7 +81,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\moss-live-v1.1.5.apk
 
 ## 5　保持更新
 
-首页空闲时会主动检查新版，优先查询 Gitee，读取失败时尝试 GitHub。对话过程中会等到挂断再提示。点「稍后提醒」可推迟同版提醒一天。也可进入「设置 → 检查更新」，手动检查或关掉「首页自动检查更新」。
+首页空闲时会主动检查新版，优先查询 Gitee，读取失败时尝试 GitHub。从 1.1.6 起，两个接口都不可用时还会读取官方仓库里的备用版本清单。对话过程中会等到挂断再提示。点「稍后提醒」可推迟同版提醒一天。也可进入「设置 → 检查更新」，手动检查或关掉「首页自动检查更新」。
 
 看到版本和改动说明后，点击下载即可查看进度，也可以取消。下载完成并核验包名、版本号与签名后，Android 会弹出安装确认。如需授权，请核实安装来源并按系统提示操作。安装后可收回单独授权。
 
@@ -90,8 +96,9 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\moss-live-v1.1.5.apk
 | 一直在连接、路上断开 | 取消连接，确认当前网络能访问语音服务，再手动开始。避免在弱网下反复点按。必要时切换网络 |
 | 对方听不到、出现回声 | 先检查通话静音状态、录音权限、其他占用麦克风的应用和蓝牙设备。用耳机测试，启用过声纹识别的用户可暂时关闭后比较 |
 | 有字幕但听不见声音 | 检查系统音量、耳机及蓝牙输出设备，结束本次会话再试 |
-| 第一句只有状态，没有声音或回复字幕 | 升级到 1.1.5 后重新打开应用测试。若仍复现，记录是否为第一次通话、音频输出设备和网络状况。请勿上传密钥或私人对话 |
+| 第一句只有状态，没有声音或回复字幕 | 升级到 1.1.6 后重新打开应用测试。若仍复现，记录是否为第一次通话、音频输出设备和网络状况。请勿上传密钥或私人对话 |
 | 高刷手机滑动不够顺 | 系统显示设置里选择可用的高刷新率，留意省电和发热状态。应用会请求高刷，实际帧率由设备与 WebView 决定 |
+| 检查更新时读不到发行信息 | 稍后重试，或从本页顶部的 Gitee、GitHub 发行页下载安装包，核对 SHA-256 后覆盖升级 |
 | 无法安装或提示签名冲突 | 检查系统版本、64 位 ARM 支持、剩余空间、文件校验值及安装来源。不要跳过系统签名提示，不要急着卸载旧版 |
 | 想反馈问题 | 写明应用版本、手机型号、系统和复现步骤。请先给截图打码，参考[反馈与贡献指南](CONTRIBUTING.md) |
 

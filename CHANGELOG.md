@@ -1,5 +1,16 @@
 # 更新记录
 
+## [v1.1.6](https://github.com/TTflysky/moss-live/releases/tag/v1.1.6)　2026-12-29
+
+[在 Gitee 下载](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.6)　·　[在 GitHub 下载](https://github.com/TTflysky/moss-live/releases/tag/v1.1.6)
+
+- 玻璃弧光随背景和声球光晕映色。按钮位置、手势和通话操作保持不变。
+- 轻点、返回和切换有了水滴声，通话中自动静音。
+- 在「设置 → 音色与语速」关闭交互音效，点「完成」保存。
+- 两个发行接口都不可用时，应用可以读取官方仓库中的备用版本清单。
+
+Android 7.0 起，适用于 arm64-v8a。可覆盖升级，未新增权限。每个控件分别计算环境光，不读取摄像头画面或字幕。
+
 ## [v1.1.5](https://github.com/TTflysky/moss-live/releases/tag/v1.1.5) · 2026-12-29
 
 - 适配 120 Hz 高刷屏。声球和波形跟随屏幕刷新，设置、返回和下滑关闭更跟手。

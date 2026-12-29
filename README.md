@@ -2,17 +2,17 @@
 
 # Moss Live · 私人语音助手
 
-**[下载 Android 安装包 · Gitee](https://gitee.com/tang-changxu/moss-live/releases/download/v1.1.5/moss-live-v1.1.5.apk)**　 ·　 **[从 GitHub 下载](https://github.com/TTflysky/moss-live/releases/download/v1.1.5/moss-live-v1.1.5.apk)**　 ·　 [第一次使用](GUIDE.md)　 ·　 [更新日志](CHANGELOG.md)
+**[下载 Android 安装包 · Gitee](https://gitee.com/tang-changxu/moss-live/releases/download/v1.1.6/moss-live-v1.1.6.apk)**　 ·　 **[从 GitHub 下载](https://github.com/TTflysky/moss-live/releases/download/v1.1.6/moss-live-v1.1.6.apk)**　 ·　 [第一次使用](GUIDE.md)　 ·　 [更新日志](CHANGELOG.md)
 
 说到一半改主意，直接打断 Moss 就好。把没理清的想法讲出来，让它帮你梳理，或是在听完之后帮你换一种说法。你可以随时静音、展开字幕，也可以决定哪些偏好值得留下。
 
-**v1.1.5**　·　Android 7.0 及以上　·　arm64-v8a　·　约 32.3 MiB　·　个人非商业使用
+**v1.1.6**　·　Android 7.0 及以上　·　arm64-v8a　·　约 32.3 MiB　·　个人非商业使用
 
 > 这是个人开发的独立客户端。首次使用需要自己的 MOSS API 密钥、实时语音权限和网络连接，服务可能计费。手机可以独立使用，无需电脑、无障碍服务或屏幕共享。
 
 ## 开始第一段对话
 
-1. **安装。** 点击上方任一下载链接，打开 `moss-live-v1.1.5.apk`。从发行页下载时请选 APK，自动生成的 ZIP 或 tar.gz 仅含公开资料。
+1. **安装。** 点击上方任一下载链接，打开 `moss-live-v1.1.6.apk`。从发行页下载时请选 APK，自动生成的 ZIP 或 tar.gz 仅含公开资料。
 2. **连接。** 在 [MOSS 开放平台](https://platform.moss.cn/) 的控制台创建密钥，确认账号可使用实时语音。打开右上角「设置 → 语音服务」，粘贴密钥并点「完成」。[官方快速开始](https://platform.moss.cn/docs/getting-started/quickstart)
 3. **开口。** 点「开始对话」并允许使用麦克风。等界面显示「我在听」，试着说“明早要开会，我的想法有点乱。先听我讲完，再帮我整理成三点。”
 
@@ -21,6 +21,8 @@
 想让 Moss 看看眼前的东西，点「视频」选择前置或后置摄像头。等到「发送中」再提问。**静音后画面仍会继续发送**，请用「关闭」结束视频。切换应用或锁屏时，Android 会保留语音通话并关闭相机。可通过通知挂断。
 
 ## 看看实际界面
+
+1.1.6 的玻璃边缘会映出周围的绿色和声球光晕。轻点、切换和返回时有短促的水滴声，通话中自动静音。想安静使用，可以在「设置 → 音色与语速」关闭「交互音效」，再点「完成」。
 
 | 声球首页 | 声波视图 | 设置与隐私 |
 | :---: | :---: | :---: |

@@ -1,0 +1,59 @@
+Liquid Glass 个人学习与贡献许可 1.0
+Liquid Glass Personal Study and Contribution License 1.0
+
+Copyright (c) 2026 TTflysky (GitHub) / tang-changxu (Gitee)
+除以下明确许可外，保留全部权利。All other rights reserved.
+
+一、适用范围
+
+本许可适用于本项目中由作者享有权利的源代码、离线调试台、Skill、
+文档、示例、截图、演示和随附文件。第三方材料仍适用各自的许可。
+用户导入的图片及自行创作的内容归相应权利人所有。
+
+二、允许的使用
+
+个人可以为非商业学习、研究和本地实验下载、运行、复制、阅读和修改
+本项目，包括在本地练习中使用随附代码和导出的代码片段。请保留原有
+著作权和许可声明。
+
+欢迎报告问题和提交 Pull Request。为提交或审阅贡献，可以在 GitHub
+或 Gitee 上按平台规则 Fork 本项目，发布为该贡献所需的修改并保留
+原项目链接。此许可不影响适用法律或托管平台条款另行规定的权利。
+
+三、另需授权
+
+商业使用须事先取得作者书面授权，包括产品集成、客户交付、收费服务、
+付费模板、商业培训、转售或将项目及其修改版作为商业产品的一部分。
+除前述许可或其他依法享有的权利外，未经书面许可，不得将项目或其
+实质性部分独立再发布、镜像分发、改名冒充原创、去除权利声明或转许可。
+公开可见不表示授予通用开源许可。本许可不限制独立实现的通用技术想法。
+
+四、贡献与联系
+
+提交者保留自己贡献的著作权，并确认有权提交该内容。提交 PR 即允许
+项目维护者为本项目审查、修改、合并并在本许可下分发该贡献。
+授权咨询可通过以下仓库的 Issues 联系作者。请勿在公开讨论中提交敏感信息。
+
+https://github.com/TTflysky/liquid-glass
+https://gitee.com/tang-changxu/liquid-glass
+
+五、责任
+
+本项目按现状提供。在适用法律允许的范围内，作者不作明示或默示保证，
+亦不承担使用本项目所引起的损失责任。
+
+English summary
+
+Individuals may read, run, copy and modify this project locally for personal,
+non-commercial study and experimentation, keeping copyright and license notices.
+Issues and pull requests are welcome. Forks for submitting or reviewing changes
+on GitHub and Gitee are permitted under the platforms' terms. Contributors retain
+copyright and permit the maintainers to review, adapt, merge and distribute their
+contributions as part of this project under these terms.
+
+Commercial use requires prior written permission from the author. No permission
+is granted for standalone redistribution, relicensing, rebranding as one's own
+work or removal of copyright notices except as provided above or as allowed by
+applicable law or hosting platform terms. Third-party materials retain their own
+licenses. This project is provided as is, without warranties, to the extent
+permitted by applicable law. The Chinese text governs in case of a discrepancy.
