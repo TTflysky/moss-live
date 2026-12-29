@@ -1,20 +1,20 @@
 {
-  "tag_name": "v1.1.7",
+  "tag_name": "v1.1.8",
   "draft": false,
   "prerelease": false,
-  "body": "## 本次更新\n\n- 打开设置、切换音色和返回时减少重复排版。声球保留全部细线，连续掉帧时自动调节绘制精度。长对话中，滚回去看字幕时不再被新消息拉到底部。\n- 视频预览上直接显示「切到前置」或「切到后置」。点「转为语音」关掉镜头继续说话，点「挂断」结束整通对话。\n- 开视频时减少重复配置和预览开销。视频不可用时优先保留语音，整通连接断开后可点「重连语音」。重新连接不会自动开启相机。",
+  "body": "## 本次更新\n\n- 修复可用额度不足时误报「连接中断」。MOSS 返回明确的额度错误时，首页会提示「可用额度不足」。服务只返回计费拒绝时，显示「计费未通过」。\n- 视频和语音使用相同的判断。通话中途收到计费错误，页面会保留具体原因。请求过于频繁时仍显示倒计时。\n- 额度恢复后可点「重新连接」。应用不会自动拨号或重发刚才的声音和画面。",
   "assets": [
     {
-      "name": "moss-live-v1.1.7.apk",
+      "name": "moss-live-v1.1.8.apk",
       "size": 33843773,
-      "digest": "sha256:b8bb65834dd646e1e2f71105b7387770828f93accaf0b8a7e06c45a9b8b92eec",
-      "browser_download_url": "https://gitee.com/tang-changxu/moss-live/releases/download/v1.1.7/moss-live-v1.1.7.apk"
+      "digest": "sha256:ca7e6d344c5299ed50462d04200821ba0899c32cee3981060f9976fc3350f0d5",
+      "browser_download_url": "https://gitee.com/tang-changxu/moss-live/releases/download/v1.1.8/moss-live-v1.1.8.apk"
     },
     {
-      "name": "moss-live-v1.1.7.apk",
+      "name": "moss-live-v1.1.8.apk",
       "size": 33843773,
-      "digest": "sha256:b8bb65834dd646e1e2f71105b7387770828f93accaf0b8a7e06c45a9b8b92eec",
-      "browser_download_url": "https://github.com/TTflysky/moss-live/releases/download/v1.1.7/moss-live-v1.1.7.apk"
+      "digest": "sha256:ca7e6d344c5299ed50462d04200821ba0899c32cee3981060f9976fc3350f0d5",
+      "browser_download_url": "https://github.com/TTflysky/moss-live/releases/download/v1.1.8/moss-live-v1.1.8.apk"
     }
   ]
 }
