@@ -1,4 +1,0 @@
-# Optional Web overlay. Only the user can start the microphone from the panel.
-- id: cua-flow
-  config:
-    voice: true

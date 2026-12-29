@@ -1,23 +1,19 @@
-# 第三方组件与权利声明 / Third-Party Notices
+# 第三方组件与权利声明
 
-本仓库作者原创部分适用根目录 [LICENSE](LICENSE)（源代码可见，非商业用途可直接使用；商业使用须事先获得作者明确书面许可）。下列第三方组件仍属于其原作者/权利人，并适用各自原许可或条款；本仓库的 LICENSE 不改变这些条款，也未获得任何再许可或转授权。
+Moss Live 是个人开发的客户端。语音模型、项目依赖和第三方名称分别归其权利人所有。作者的[个人使用许可](LICENSE)只覆盖其有权许可的部分。使用第三方组件不表示相应项目或服务方为本客户端背书。
 
-| 组件/来源 | 说明 | 原权利/许可提示 |
+## 1.1.1 Android 软件包
+
+| 组件 | 用途与来源 | 随附许可 |
 | --- | --- | --- |
-| `desktop/skydive-pc/` | 基于上游 `dsh-skydive` 0.2.0 的 fork（包名 `dsh-skydive-pc`、`0.2.0-fork.1`），改动见 `FORK.md`、`win-flow.mjs` | 上游包未在仓库中声明许可证；相关权利归原作者所有。上游或其作者另有条款时，以上游条款为准；未获上游及作者许可前不得使用/分发该 fork |
-| DSH / dsh-skydive 插件宿主 | DSH 工具、MCP 客户端、插件协议与相关名称 | 归 DeepSeek / 其权利人所有；使用 DSH 桌面端须遵守其许可与条款 |
-| MOSS-Live-1.1 服务与实时协议 | 语音实时会话服务、模型与接口 | 归 MOSS 平台及其权利人所有；使用本应用时须自行遵守平台条款，并自行准备 API Key（仓库不包含） |
-| Node.js 运行时 | Windows 安装包 `runtime/node.exe`、便携包内置 | Node.js 是 MIT 许可软件，Copyright OpenJS Foundation 及贡献者；许可全文：<https://github.com/nodejs/node/blob/main/LICENSE> |
-| 7-Zip SFX 模块 | `MOSS-Cockpit-Setup.exe` 使用的 `7z.sfx` | 7-Zip 许可（GNU LGPL + unRAR 限制）；见 <https://www.7-zip.org/license.txt> |
-| ONNX Runtime | Android APK 内 `libs/arm64-v8a/libonnxruntime.so` | ONNX Runtime 原许可（MIT）；见 <https://github.com/microsoft/onnxruntime/blob/main/LICENSE> |
-| CAM++ 3D-Speaker 声纹模型 | Android APK 内 `assets/voiceprint/campplus_zh.onnx` | 归原模型发布者/权利方所有，按其原始发布条款使用 |
-| Android / 系统 UIA / PowerShell 等运行环境 | 运行依赖 | 归各自权利人所有，使用须遵守相应系统与 SDK 条款 |
+| ONNX Runtime 1.20.0 | [Microsoft ONNX Runtime](https://github.com/microsoft/onnxruntime/tree/v1.20.0)，用于本机声纹推理，含 Java 绑定与 arm64 库 | [MIT 许可](licenses/ONNX-Runtime-LICENSE.txt) · [上游第三方声明](licenses/ONNX-Runtime-NOTICES.txt) |
+| CAM++ 中文声纹模型 | [ModelScope 模型页](https://www.modelscope.cn/models/iic/speech_campplus_sv_zh-cn_16k-common) · [3D-Speaker](https://github.com/modelscope/3D-Speaker) · [sherpa-onnx 分发文件](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models) | [Apache License 2.0](licenses/Apache-2.0.txt) |
+| MOSS 实时语音服务 | 用户通过自己的密钥连接 `api.moss.cn`。在线语音模型及其权重不随客户端分发 | 由服务商的用户协议及账号条款约束 |
 
-## 不包含在仓库中的组件
+声纹模型原文件名为 `3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx`。打包时改用文件名 `campplus_zh.onnx`，未更改模型内容。SHA-256 为 `e6af4d4c444f3dab01d991bb9b7d5af98eb979e329f6c8880a19d5553561ed25`。应用内的第三方文本副本位于 APK 的 `assets/notices/`。
 
-- MOSS API Key、DSH 访问令牌、签名 keystore 未入库；`android/moss.json`、`server/config.json`、`desktop/config.json` 仅为本机配置，已被 `.gitignore` 排除。
-- 大文件 `campplus_zh.onnx`、`libonnxruntime.so`、APK、安装包仅作为发布附件或本机构建产物，不属于源码仓库内容；其第三方部分受各自原许可约束。
+构建时使用 [esbuild](https://github.com/evanw/esbuild) 进行前端打包。构建程序本身不随客户端分发。演示取自本项目运行界面，使用预设字幕与系统字体，不含真实用户数据。
 
-## 使用前提醒
+## 历史版本
 
-非商业使用按本仓库 [LICENSE](LICENSE) 直接允许；**任何商业使用前须事先获得本仓库作者 @tang-changxu 明确的书面许可**。第三方组件条款未必允许将本仓库中作者的原创代码用于商业、再分发或其他用途，第三方许可也不免除你对原始权利人的义务；若上游/第三方权利人提出要求，以其要求为准。
+旧版本依赖和授权记录保留在相应版本中，例如 [v1.0.4 的第三方声明](https://github.com/TTflysky/moss-live/blob/v1.0.4/THIRD_PARTY_NOTICES.md)。当前安装包不包含旧版的 DSH、设备控制模块或 PC 安装程序。

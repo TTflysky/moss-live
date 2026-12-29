@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">moss-live</string>
-    <string name="accessibility_desc">允许 moss-live 读取当前手机界面并执行点击、输入、滚动、返回操作，用于语音助手操作手机应用。</string>
-</resources>
