@@ -1,5 +1,15 @@
 # 更新记录
 
+## [v1.1.8](https://github.com/TTflysky/moss-live/releases/tag/v1.1.8)　2026-12-29
+
+[在 Gitee 下载](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.8)　·　[在 GitHub 下载](https://github.com/TTflysky/moss-live/releases/tag/v1.1.8)
+
+- 修复可用额度不足时误报「连接中断」。MOSS 返回明确的额度错误时，首页会提示「可用额度不足」。服务只返回计费拒绝时，显示「计费未通过」。
+- 视频和语音使用相同的判断。通话中途收到计费错误，页面会保留具体原因。请求过于频繁时仍显示倒计时。
+- 额度恢复后可点「重新连接」。应用不会自动拨号或重发刚才的声音和画面。
+
+覆盖安装保留数据。未新增权限。[查看额度提示](media/billing.png)
+
 ## [v1.1.7](https://github.com/TTflysky/moss-live/releases/tag/v1.1.7)　2026-12-29
 
 [在 Gitee 下载](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.7)　·　[在 GitHub 下载](https://github.com/TTflysky/moss-live/releases/tag/v1.1.7)

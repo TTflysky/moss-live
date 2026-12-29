@@ -1,14 +1,14 @@
 # 第一次使用 Moss Live
 
-[回到首页](README.md)　·　[发行页 · Gitee](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.7)　·　[发行页 · GitHub](https://github.com/TTflysky/moss-live/releases/tag/v1.1.7)
+[回到首页](README.md)　·　[发行页 · Gitee](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.8)　·　[发行页 · GitHub](https://github.com/TTflysky/moss-live/releases/tag/v1.1.8)
 
 准备一台 Android 7.0 或更高版本的 64 位 ARM 手机、一副可选的耳机和你自己的 MOSS 开放平台账号。客户端供个人非商业使用，语音服务按账号规则计费。首次开口前请确认模型访问权限、额度和资费。
 
 ## 1　安装到手机
 
-从 [Gitee 下载 APK](https://gitee.com/tang-changxu/moss-live/releases/download/v1.1.7/moss-live-v1.1.7.apk) 或 [GitHub 下载 APK](https://github.com/TTflysky/moss-live/releases/download/v1.1.7/moss-live-v1.1.7.apk)。如果在电脑上下载，请把原文件传到手机，再用文件管理器打开。
+从 [Gitee 下载 APK](https://gitee.com/tang-changxu/moss-live/releases/download/v1.1.8/moss-live-v1.1.8.apk) 或 [GitHub 下载 APK](https://github.com/TTflysky/moss-live/releases/download/v1.1.8/moss-live-v1.1.8.apk)。如果在电脑上下载，请把原文件传到手机，再用文件管理器打开。
 
-- 核对文件名 **moss-live-v1.1.7.apk**。发行页里的 Source code、ZIP 和 tar.gz 是公开资料，不能安装到手机。
+- 核对文件名 **moss-live-v1.1.8.apk**。发行页里的 Source code、ZIP 和 tar.gz 是公开资料，不能安装到手机。
 - 如果 Android 提示此来源没有安装权限，先确认下载站点、文件名和校验值。确认可信后，仅为本次使用的浏览器或文件管理器按系统提示放行，完成后可关闭许可。
 - 已安装旧版的用户优先选择覆盖安装。请先保留需要的资料，卸载或清除数据会丢失本机设置与记录。新版不含共享密钥，升级后如显示「未配置」请填入个人密钥。
 - 本版已移除电脑控制、手机控制和屏幕共享。使用语音对话无需开启辅助功能，无需连接桌面服务。如果旧版曾获特殊权限，可在系统设置里检查并收回。
@@ -18,11 +18,11 @@
 在 Windows 下载目录打开 PowerShell，运行下列命令。也可以在其他系统中使用可信的 SHA-256 校验工具。校验值不区分大小写，任一位不符就请停止安装并从发行页重新下载。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\moss-live-v1.1.7.apk
+Get-FileHash -Algorithm SHA256 -LiteralPath .\moss-live-v1.1.8.apk
 ```
 
 ```text
-b8bb65834dd646e1e2f71105b7387770828f93accaf0b8a7e06c45a9b8b92eec
+ca7e6d344c5299ed50462d04200821ba0899c32cee3981060f9976fc3350f0d5
 ```
 
 ## 2　连接你自己的语音服务
@@ -90,6 +90,12 @@ b8bb65834dd646e1e2f71105b7387770828f93accaf0b8a7e06c45a9b8b92eec
 
 ## 遇到问题
 
+**可用额度不足**　请在 [MOSS 控制台](https://platform.moss.cn/) 检查当前密钥对应的账户、余额和可用额度。额度恢复后，回到应用手动点「重新连接」。如果你更换了密钥，请在「设置 → 语音服务」更新。不要在反馈截图里展示密钥。
+
+只看到「计费未通过」时，服务没有说明具体原因，请先检查计费状态。参阅 [MOSS 错误码](https://platform.moss.cn/docs/errors-and-limits/error-codes/)。
+
+[查看模拟器上的额度提示](media/billing.png)
+
 | 现象 | 可以先做什么 |
 | --- | --- |
 | 提示未配置、401 或 403 | 核对密钥是否有效、有无空格、是否开通实时模型权限。请勿把完整密钥发给其他人 |
@@ -98,7 +104,7 @@ b8bb65834dd646e1e2f71105b7387770828f93accaf0b8a7e06c45a9b8b92eec
 | 一直在连接、路上断开 | 取消连接，确认当前网络能访问语音服务，再手动开始。避免在弱网下反复点按。必要时切换网络 |
 | 对方听不到、出现回声 | 先检查通话静音状态、录音权限、其他占用麦克风的应用和蓝牙设备。用耳机测试，启用过声纹识别的用户可暂时关闭后比较 |
 | 有字幕但听不见声音 | 检查系统音量、耳机及蓝牙输出设备，结束本次会话再试 |
-| 第一句只有状态，没有声音或回复字幕 | 升级到 1.1.7 后重新打开应用测试。若仍复现，记录是否为第一次通话、音频输出设备和网络状况。请勿上传密钥或私人对话 |
+| 第一句只有状态，没有声音或回复字幕 | 升级到 1.1.8 后重新打开应用测试。若仍复现，记录是否为第一次通话、音频输出设备和网络状况。请勿上传密钥或私人对话 |
 | 高刷手机滑动不够顺 | 系统显示设置里选择可用的高刷新率，留意省电和发热状态。应用会请求高刷，实际帧率由设备与 WebView 决定 |
 | 检查更新时读不到发行信息 | 稍后重试，或从本页顶部的 Gitee、GitHub 发行页下载安装包，核对 SHA-256 后覆盖升级 |
 | 无法安装或提示签名冲突 | 检查系统版本、64 位 ARM 支持、剩余空间、文件校验值及安装来源。不要跳过系统签名提示，不要急着卸载旧版 |
