@@ -2,21 +2,23 @@
 
 # Moss Live · 私人语音助手
 
-**[下载 Android 安装包 · Gitee](https://gitee.com/tang-changxu/moss-live/releases/download/v1.1.1/moss-live-v1.1.1.apk)**　 ·　 **[从 GitHub 下载](https://github.com/TTflysky/moss-live/releases/download/v1.1.1/moss-live-v1.1.1.apk)**　 ·　 [第一次使用](GUIDE.md)　 ·　 [更新日志](CHANGELOG.md)
+**[下载 Android 安装包 · Gitee](https://gitee.com/tang-changxu/moss-live/releases/download/v1.1.5/moss-live-v1.1.5.apk)**　 ·　 **[从 GitHub 下载](https://github.com/TTflysky/moss-live/releases/download/v1.1.5/moss-live-v1.1.5.apk)**　 ·　 [第一次使用](GUIDE.md)　 ·　 [更新日志](CHANGELOG.md)
 
 说到一半改主意，直接打断 Moss 就好。把没理清的想法讲出来，让它帮你梳理，或是在听完之后帮你换一种说法。你可以随时静音、展开字幕，也可以决定哪些偏好值得留下。
 
-**v1.1.1**　·　Android 7.0 及以上　·　arm64-v8a　·　约 31.2 MiB　·　个人非商业使用
+**v1.1.5**　·　Android 7.0 及以上　·　arm64-v8a　·　约 32.3 MiB　·　个人非商业使用
 
 > 这是个人开发的独立客户端。首次使用需要自己的 MOSS API 密钥、实时语音权限和网络连接，服务可能计费。手机可以独立使用，无需电脑、无障碍服务或屏幕共享。
 
 ## 开始第一段对话
 
-1. **安装。** 点击上方任一下载链接，打开 `moss-live-v1.1.1.apk`。从发行页下载时请选 APK，自动生成的 ZIP 或 tar.gz 仅含公开资料。
+1. **安装。** 点击上方任一下载链接，打开 `moss-live-v1.1.5.apk`。从发行页下载时请选 APK，自动生成的 ZIP 或 tar.gz 仅含公开资料。
 2. **连接。** 在 [MOSS 开放平台](https://platform.moss.cn/) 的控制台创建密钥，确认账号可使用实时语音。打开右上角「设置 → 语音服务」，粘贴密钥并点「完成」。[官方快速开始](https://platform.moss.cn/docs/getting-started/quickstart)
 3. **开口。** 点「开始对话」并允许使用麦克风。等界面显示「我在听」，试着说“明早要开会，我的想法有点乱。先听我讲完，再帮我整理成三点。”
 
 绿色表示倾听，琥珀色表示思考或回答，红色时请看屏幕上的具体提示。想切换显示，点左下角的波形按钮。对话中麦克风按钮负责静音，右下角可展开字幕。
+
+想让 Moss 看看眼前的东西，点「视频」选择前置或后置摄像头。等到「发送中」再提问。**静音后画面仍会继续发送**，请用「关闭」结束视频。切换应用或锁屏时，Android 会保留语音通话并关闭相机。可通过通知挂断。
 
 ## 看看实际界面
 
@@ -30,7 +32,11 @@
 
 [竖屏动图](media/conversation.gif)　 ·　 [填写密钥](media/account.png)　 ·　 [音色与语速](media/voice.png)　 ·　 [限流提醒](media/limit.png)　 ·　 [隐私与使用许可](media/terms.png)
 
-第一组来自 Android 应用。第二组和动图录自本地模拟对话，使用预设字幕，不含真实聊天内容。点击任意单张截图可查看大图。
+| 选择镜头 | 首页更新提示 | 下载进度 |
+| --- | --- | --- |
+| [![选择前后镜头](media/camera.png)](media/camera.png) | [![首页查看更新内容](media/update.png)](media/update.png) | [![下载进度，可取消](media/progress.png)](media/progress.png) |
+
+首页、波形、镜头和设置来自 Android 应用。字幕和动图用本地模拟会话录制。更新弹窗与进度条使用测试版本演示，实际版本以发行页为准。点击任意截图可看原图。
 
 ## 让 Moss 更了解你
 
@@ -43,7 +49,9 @@
 
 ## 更新、反馈与许可
 
-在「设置 → 检查更新」查看版本。下载后会核对包名、版本和签名，再由 Android 提示安装。旧版若没有更新入口，请下载同签名的新版覆盖安装。
+**本版适配高刷屏**，声球和波形跟随屏幕刷新，最高帧率取决于系统、WebView 和当前负载。优化了设置页开合、下滑回弹和首次通话的短句播放。
+
+首页空闲时会提醒新版本。点下载后可看进度，包名、版本和签名通过检查后，系统会询问是否安装。也可在「设置 → 检查更新」手动检查或关闭提醒。
 
 [反馈问题](https://github.com/TTflysky/moss-live/issues)　 ·　 [参与文档 PR](CONTRIBUTING.md)　 ·　 [数据与隐私](PRIVACY.md)　 ·　 [个人使用许可](LICENSE)　 ·　 [第三方声明](THIRD_PARTY_NOTICES.md)
 

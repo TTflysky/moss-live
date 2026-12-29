@@ -1,5 +1,15 @@
 # 更新记录
 
+## [v1.1.5](https://github.com/TTflysky/moss-live/releases/tag/v1.1.5) · 2026-12-29
+
+- 适配 120 Hz 高刷屏。声球和波形跟随屏幕刷新，设置、返回和下滑关闭更跟手。
+- 修复首次通话时短回复可能没有声音的问题，播放状态按实际播放进度更新。
+- 视频对话回来了。点「视频」选镜头，边看边聊，切到后台或锁屏时自动关相机，语音通话可以继续。
+- 首页会提示新版。先看更新内容，再选择下载，进度走完后会打开系统安装确认。
+- 新图标融合了声波和镜头。按钮按下时有高光，松手时轻轻回弹。
+
+安卓安装包支持 arm64-v8a，Android 7.0 起。视频权限按需申请，语音对话独立可用。[使用指南](GUIDE.md)　·　[Gitee 发行页](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.5)
+
 ## [v1.1.1](https://github.com/TTflysky/moss-live/releases/tag/v1.1.1)　·　2026 年 12 月 29 日
 
 **私人语音助手**　Android 7.0+，64 位 ARM，版本代码 9。[Gitee 发行页](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.1) · [使用指南](GUIDE.md)
