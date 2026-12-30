@@ -1,5 +1,14 @@
 # 更新记录
 
+## [v1.4.1](https://github.com/TTflysky/moss-live/releases/tag/v1.4.1)　2026-12-30
+
+[在 Gitee 下载](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.4.1)　·　[在 GitHub 下载](https://github.com/TTflysky/moss-live/releases/tag/v1.4.1)　·　[查看实录](media/matrix-motion.gif)
+
+- 新增可选主题「光晶矩阵」。你说话时以绿色显示，Moss 回答时以金色显示，晶块跟随双方音量变化。升级保留原来的主题。
+- 对话记录、首页主题、接话积极度改为玻璃滑块。支持点按、横拖、取消和键盘选择。切换列表时分类栏保持在原位。
+- 静止后停止刷新矩阵，弹窗打开、进入视频和切到后台时暂停绘制。支持系统减少动态效果。
+- 本次更新不增加 Android 权限。音量驱动在设备本地完成。
+
 ## [v1.4.0](https://github.com/TTflysky/moss-live/releases/tag/v1.4.0)　2026-12-30
 
 [在 Gitee 下载](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.4.0)　·　[在 GitHub 下载](https://github.com/TTflysky/moss-live/releases/tag/v1.4.0)　·　[使用指南](GUIDE.md)
