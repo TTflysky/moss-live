@@ -1,5 +1,17 @@
 # 更新记录
 
+## [v1.3.0](https://github.com/TTflysky/moss-live/releases/tag/v1.3.0)　2026-12-30
+
+[在 Gitee 下载](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.3.0)　·　[在 GitHub 下载](https://github.com/TTflysky/moss-live/releases/tag/v1.3.0)　·　[使用指南](GUIDE.md)
+
+- 01 长期记忆。聊天结束后，Moss 会尝试记下你说过的偏好、人物和决定。点「对话记录 → 对话 → 长期记忆」查看原句和上下文，也能更正、锁定或设为仅本机。
+- 02 主动提醒。说「明天下午三点提醒我带三脚架」，挂断后到「待办」里确认。没说清时间的计划只列为待确认。待办按固定编号排列，可延期、完成、恢复，也可开启早报、晚间复盘和免打扰。
+- 03 灵感胶囊。说「我突然想到……」，或长按应用图标选「记个灵感」。支持离线文字和两分钟短录音。文字灵感可以接着聊，或转成一条有编号的待办。
+- 项目记忆与继续上次对话。正常挂断后在本机整理进展和下一步，下次提到同一项目时尝试接着聊。额外计费的模思 AI 归纳默认关闭。
+- 首页保留绿色液态玻璃和声球，显示用量与预估费用。可单独授权查询积分余额，充值由模思官方钱包处理。
+
+可从上一正式版或 1.2.0 体验版直接覆盖升级。提醒使用系统通知，准时提醒权限可选。本机离线短录音需要麦克风权限。
+
 ## [v1.1.8](https://github.com/TTflysky/moss-live/releases/tag/v1.1.8)　2026-12-29
 
 [在 Gitee 下载](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.1.8)　·　[在 GitHub 下载](https://github.com/TTflysky/moss-live/releases/tag/v1.1.8)
