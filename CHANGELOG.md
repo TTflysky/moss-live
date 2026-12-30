@@ -1,5 +1,15 @@
 # 更新记录
 
+## [v1.4.0](https://github.com/TTflysky/moss-live/releases/tag/v1.4.0)　2026-12-30
+
+[在 Gitee 下载](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.4.0)　·　[在 GitHub 下载](https://github.com/TTflysky/moss-live/releases/tag/v1.4.0)　·　[使用指南](GUIDE.md)
+
+- **05　对话成果**　「对话记录 → 对话 → 工作区」可将对话、笔记和资料段落整理为 13 种草稿。支持翻卡、导图、编辑和独立副本，可导出 Word、PDF、Markdown 和 ICS。
+- **07　模型与预算**　首页点用量栏，可以选择整理模型、预览预计用量、设置日月预算和待机挂断。填入省钱方案后需要保存才生效。预算来自本机估算，账单可能有延迟。
+- **06　私人资料库**　导入文档或图片，在本机检索和定位来源。语音查找按组授权，默认关闭，也能指定单段开始新通话。
+- **触控体验**　支持的 Android 设备空闲时预热设置面板，首次点击复用已有图层。对话记录预读首屏，减少重复布局和光照计算，保留原来的液态玻璃和动效。
+- **通话状态**　修正部分设备冷启动时，较晚到达的连接事件令界面退回连接中的问题。
+
 ## [v1.3.0](https://github.com/TTflysky/moss-live/releases/tag/v1.3.0)　2026-12-30
 
 [在 Gitee 下载](https://gitee.com/tang-changxu/moss-live/releases/tag/v1.3.0)　·　[在 GitHub 下载](https://github.com/TTflysky/moss-live/releases/tag/v1.3.0)　·　[使用指南](GUIDE.md)

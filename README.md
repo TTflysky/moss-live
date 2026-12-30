@@ -2,23 +2,34 @@
 
 # Moss Live · 私人语音助手
 
-**[下载 Android 安装包 · Gitee](https://gitee.com/tang-changxu/moss-live/releases/download/v1.3.0/moss-live-v1.3.0.apk)**　 ·　 **[从 GitHub 下载](https://github.com/TTflysky/moss-live/releases/download/v1.3.0/moss-live-v1.3.0.apk)**　 ·　 [第一次使用](GUIDE.md)　 ·　 [更新日志](CHANGELOG.md)
+**[下载 Android 安装包 · Gitee](https://gitee.com/tang-changxu/moss-live/releases/download/v1.4.0/moss-live-v1.4.0.apk)**　 ·　 **[从 GitHub 下载](https://github.com/TTflysky/moss-live/releases/download/v1.4.0/moss-live-v1.4.0.apk)**　 ·　 [第一次使用](GUIDE.md)　 ·　 [更新日志](CHANGELOG.md)
 
 从一通电话接着聊到下一次。你可以跟 Moss 商量周末去哪拍照，随口定个提醒，或把路上想到的点子收起来。下次再提到同一个项目，Moss 会尝试接上上次的进展。
 
-**v1.3.0**　·　Android 7.0 及以上　·　arm64-v8a　·　约 32.3 MiB　·　个人非商业使用
+**v1.4.0**　·　Android 7.0 及以上　·　arm64-v8a　·　约 34.0 MiB　·　个人非商业使用
 
-> 这是个人开发的独立客户端。实时语音和视频需要自己的 MOSS API 密钥、对应服务权限、可用额度和网络连接。手动记待办、写灵感和录制本机语音备忘无需密钥。手机可以独立使用，无需电脑、无障碍服务或屏幕共享。
+> 这是个人开发的独立客户端。实时语音和视频需要自己的 MOSS API 密钥、对应服务权限、可用额度和网络连接。手动记待办、记灵感、录制本机语音备忘、整理本机草稿与查找本机资料无需密钥。手机可以独立使用，无需电脑、无障碍服务或屏幕共享。
 
 ## 开始第一段对话
 
-1. **安装。** 点击上方任一下载链接，打开 `moss-live-v1.3.0.apk`。从发行页下载时请选 APK，自动生成的 ZIP 或 tar.gz 仅含公开资料。
+1. **安装。** 点击上方任一下载链接，打开 `moss-live-v1.4.0.apk`。从发行页下载时请选 APK，自动生成的 ZIP 或 tar.gz 仅含公开资料。
 2. **连接。** 在 [MOSS 开放平台](https://platform.moss.cn/) 的控制台创建密钥，确认账号可使用实时语音。打开右上角「设置 → 语音服务」，粘贴密钥并点「完成」。[官方快速开始](https://platform.moss.cn/docs/getting-started/quickstart)
 3. **开口。** 点「开始对话」并允许使用麦克风。等界面显示「我在听」，试着说“明早要开会，我的想法有点乱。先听我讲完，再帮我整理成三点。”
 
 绿色表示倾听，琥珀色表示思考或回答，红色时请看屏幕上的具体提示。想切换显示，点左下角的波形按钮。对话中麦克风按钮负责静音，右下角可展开字幕。
 
 想让 Moss 看看眼前的东西，点「视频」选择前置或后置摄像头。等到「发送中」再提问。在预览上点「切到前置」或「切到后置」切换镜头。**静音后画面仍会继续发送**。点「转为语音」只关镜头，点「挂断」结束整通对话。切换应用或锁屏时，Android 会保留语音通话并关闭相机。可通过通知挂断。
+
+## 把聊过的内容变成能用的东西
+
+打开右上角 **对话记录 → 对话 → 工作区**。试试粘贴一段拍摄笔记，做成清单或复习卡。已有的对话也能直接「整理成文档」。首页仍然只保留通话和常用入口。
+
+| 05　对话成果 | 07　模型与预算 | 06　私人资料库 |
+| :--- | :--- | :--- |
+| [![复习卡片翻面后查看答案](media/review-cards.png)](media/review-cards.png) | [![查看本机估算和待机挂断时间](media/model-budget.png)](media/model-budget.png) | [![搜索命中表格的具体行](media/library-search.png)](media/library-search.png) |
+| 在本机整理成 13 种草稿，编辑后可导出 Word、PDF、Markdown 或日历文件。 | 首页点用量栏，设好日月预算，或填入省钱方案并核对后保存。 | 选择文件或粘贴正文。检索后可回到原文，选定一段开始对话。 |
+
+以上是 MuMu 上的示例内容和模拟用量。云端整理与图片识别可能产生额外费用，发送前会显示预览。语音查找默认关闭，可按个人或项目单独开启。[从第一份草稿开始](GUIDE.md#用工作区整理一段话)
 
 ## 试一次从想法到提醒
 
