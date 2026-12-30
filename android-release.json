@@ -1,20 +1,20 @@
 {
-  "tag_name": "v1.4.0",
+  "tag_name": "v1.4.1",
   "draft": false,
   "prerelease": false,
-  "body": "## 本次更新\n\n- 打开设置时复用已预热的玻璃面板，减少首次弹出时的停顿。对话记录按需预读首屏，原有动效时长保持不变。\n- 新增工作区。对话、手写笔记和资料原文可以整理成会议纪要、拍摄清单、复习卡片等 13 种草稿。\n- 可以翻卡复习、展开思维导图，或将成果导出为 Word、PDF、Markdown 和日历文件。\n- 新增模型与预算。可设每日上限、每月预算和待机自动挂断，也可先填入省钱方案，再确认保存。\n- 新增私人资料库。按项目保存资料，在本机搜索并定位原文。明确授权后，通话可引用来源。",
+  "body": "## 本次更新\n\n- 新增「光晶矩阵」。在「设置 → 首页主题」选中它，或点首页左下角的图标轮换主题。应用会记住你的选择。\n- 你说话时，绿色晶块随声音起伏。Moss 回答时，金色晶块跟随实际播放的音量。声音停下，光线逐渐平静。\n- 「对话 / 项目记忆 / 待办 / 灵感」、首页主题和接话积极度都可以点按或横拖。滑块跟手移动，松手落在目标项。浏览记录时分类栏留在顶部。\n- 静止后停止刷新矩阵，打开面板、进入视频或切到后台时暂停绘制。开启系统「减少动态效果」时，主题保留状态颜色，选项直接切换。",
   "assets": [
     {
-      "name": "moss-live-v1.4.0.apk",
-      "size": 35634022,
-      "digest": "sha256:e6d26d856c8ee96375f57408d709cfa0bcfd2c656b896bcf8219ff519cccfbfb",
-      "browser_download_url": "https://gitee.com/tang-changxu/moss-live/releases/download/v1.4.0/moss-live-v1.4.0.apk"
+      "name": "moss-live-v1.4.1.apk",
+      "size": 35642214,
+      "digest": "sha256:3f20a0b8c0d7bbca99868e40d43b8472e6a5ea7c24cc30c5de0379bad001a7f9",
+      "browser_download_url": "https://gitee.com/tang-changxu/moss-live/releases/download/v1.4.1/moss-live-v1.4.1.apk"
     },
     {
-      "name": "moss-live-v1.4.0.apk",
-      "size": 35634022,
-      "digest": "sha256:e6d26d856c8ee96375f57408d709cfa0bcfd2c656b896bcf8219ff519cccfbfb",
-      "browser_download_url": "https://github.com/TTflysky/moss-live/releases/download/v1.4.0/moss-live-v1.4.0.apk"
+      "name": "moss-live-v1.4.1.apk",
+      "size": 35642214,
+      "digest": "sha256:3f20a0b8c0d7bbca99868e40d43b8472e6a5ea7c24cc30c5de0379bad001a7f9",
+      "browser_download_url": "https://github.com/TTflysky/moss-live/releases/download/v1.4.1/moss-live-v1.4.1.apk"
     }
   ]
 }
